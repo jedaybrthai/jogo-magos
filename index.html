@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Arena dos Magos — Protótipo</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;font-family:system-ui,Arial,sans-serif;color:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}html,body,#game,#hud,button,#abilities,#joy{touch-action:none}html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;font-family:system-ui,Arial,sans-serif;color:#fff}
 #game{position:fixed;inset:0}canvas{display:block}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#334,#0b1026 70%);z-index:20;padding:16px;text-align:center}
 h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
@@ -23,10 +23,10 @@ h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;text-shadow:0 0 8px #000}
 #msg{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(24px,6vw,52px);font-weight:900;text-shadow:0 4px 16px #000}
 #abilities{position:absolute;right:10px;bottom:92px;display:grid;grid-template-columns:repeat(3,58px);gap:8px;pointer-events:auto}
-.ab{height:58px;border-radius:16px;border:3px solid #fff7;background:#111c;color:#fff;font-size:24px;position:relative}
+.ab{touch-action:none;height:58px;border-radius:16px;border:3px solid #fff7;background:#111c;color:#fff;font-size:24px;position:relative}
 .ab small{display:block;font-size:9px;font-weight:800}.ab.sel{border-color:#ffdf4d;box-shadow:0 0 16px #ffdf4d}.ab.cd{opacity:.35}
-#fire{position:absolute;right:16px;bottom:14px;width:92px;height:68px;border-radius:20px;border:3px solid #fff;background:linear-gradient(#f60,#c00);color:#fff;font-weight:900;pointer-events:auto}
-#jump{position:absolute;right:118px;bottom:14px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#123c;color:#fff;font-weight:900;pointer-events:auto}
+#fire{touch-action:none;position:absolute;right:16px;bottom:14px;width:92px;height:68px;border-radius:20px;border:3px solid #fff;background:linear-gradient(#f60,#c00);color:#fff;font-weight:900;pointer-events:auto}
+#jump{touch-action:none;position:absolute;right:118px;bottom:14px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#123c;color:#fff;font-weight:900;pointer-events:auto}
 #joy{position:absolute;left:22px;bottom:22px;width:118px;height:118px;border:3px solid #fff6;border-radius:50%;background:#0005;pointer-events:auto;touch-action:none}
 #stick{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:#fffb}
 #hint{position:absolute;left:12px;bottom:150px;font-size:12px;background:#0008;padding:6px 9px;border-radius:10px}
@@ -88,7 +88,7 @@ function start(i){
 }
 function buildAbilities(){
  $('abilities').innerHTML='';
- player.mage.abs.forEach((a,i)=>{let b=document.createElement('button');b.className='ab'+(i===selected?' sel':'');b.id='ab'+i;b.innerHTML=a[0]+'<small>'+a[1]+'</small>';b.onclick=()=>selectAb(i);$('abilities').appendChild(b)});
+ player.mage.abs.forEach((a,i)=>{let b=document.createElement('button');b.className='ab'+(i===selected?' sel':'');b.id='ab'+i;b.innerHTML=a[0]+'<small>'+a[1]+'</small>';bindPress(b,()=>selectAb(i));$('abilities').appendChild(b)});
 }
 function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>b.classList.toggle('sel',j===i))}
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
@@ -113,19 +113,61 @@ function fire(){
  if(!cast(player,npc,selected,dir))showMsg('Sem mana ou recarregando!');
 }
 function jump(e){if(e.mesh.position.y===0)e.vy=7}
-$('fire').onclick=fire;$('jump').onclick=()=>jump(player);
+// Multitouch: cada controle responde ao seu próprio pointerId, sem cancelar os outros.
+// preventDefault só no elemento tocado (nunca global), capture por elemento.
+function bindPress(el,fn){
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();
+  try{el.setPointerCapture(e.pointerId)}catch(_){}
+  fn(e);
+ });
+ el.addEventListener('pointerup',e=>{e.preventDefault();e.stopPropagation()});
+ el.addEventListener('pointercancel',e=>{e.stopPropagation()});
+ el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+bindPress($('fire'),()=>fire());
+bindPress($('jump'),()=>{if(player)jump(player)});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key>='1'&&e.key<='5')selectAb(+e.key-1);if(e.code==='Space'){e.preventDefault();fire()}if(e.key.toLowerCase()==='q')jump(player)});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-// camera drag (mouse + touch, ignoring HUD buttons)
-addEventListener('pointerdown',e=>{if(e.target.closest('button,#joy,.card'))return;drag={x:e.clientX,y:e.clientY,id:e.pointerId}});
-addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(-.15,Math.min(.85,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY});
-addEventListener('pointerup',()=>drag=null);
+// Câmera: dedo próprio, capturado no #game. Soltar outro dedo (joystick/botão) NÃO encerra a câmera.
+$('game').addEventListener('pointerdown',e=>{
+ if(drag)return; // já há um dedo de câmera; outros dedos são dos controles
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId};
+ try{$('game').setPointerCapture(e.pointerId)}catch(_){}
+});
+$('game').addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ yaw-=(e.clientX-drag.x)*.006;
+ pitch=Math.max(-.15,Math.min(.85,pitch+(e.clientY-drag.y)*.004));
+ drag.x=e.clientX;drag.y=e.clientY;
+});
+function camEnd(e){if(drag&&e.pointerId===drag.id)drag=null}
+$('game').addEventListener('pointerup',camEnd);
+$('game').addEventListener('pointercancel',camEnd);
 // joystick
 let joyActive=null;
-$('joy').addEventListener('pointerdown',e=>{joyActive=e.pointerId;$('joy').setPointerCapture(e.pointerId)});
-$('joy').addEventListener('pointermove',e=>{if(e.pointerId!==joyActive)return;let r=$('joy').getBoundingClientRect();let dx=(e.clientX-r.left-59)/45,dy=(e.clientY-r.top-59)/45;let m=Math.min(1,Math.hypot(dx,dy));let a=Math.atan2(dy,dx);joyVec={x:Math.cos(a)*m,y:Math.sin(a)*m};$('stick').style.left=(34+joyVec.x*34)+'px';$('stick').style.top=(34+joyVec.y*34)+'px'});
-function joyEnd(){joyActive=null;joyVec={x:0,y:0};$('stick').style.left='34px';$('stick').style.top='34px'}
-$('joy').addEventListener('pointerup',joyEnd);$('joy').addEventListener('pointercancel',joyEnd);
+function joyUpdate(e){
+ let r=$('joy').getBoundingClientRect();
+ let dx=(e.clientX-r.left-r.width/2)/(r.width/2),dy=(e.clientY-r.top-r.height/2)/(r.height/2);
+ let m=Math.min(1,Math.hypot(dx,dy));let a=Math.atan2(dy,dx);
+ joyVec={x:Math.cos(a)*m,y:Math.sin(a)*m};
+ $('stick').style.left=(34+joyVec.x*34)+'px';$('stick').style.top=(34+joyVec.y*34)+'px';
+}
+$('joy').addEventListener('pointerdown',e=>{
+ e.preventDefault();e.stopPropagation();
+ if(joyActive!==null)return;
+ joyActive=e.pointerId;
+ try{$('joy').setPointerCapture(e.pointerId)}catch(_){}
+ joyUpdate(e);
+});
+$('joy').addEventListener('pointermove',e=>{if(e.pointerId===joyActive)joyUpdate(e)});
+function joyEnd(e){
+ if(e.pointerId!==joyActive)return; // soltar outro dedo não para o movimento
+ joyActive=null;joyVec={x:0,y:0};$('stick').style.left='34px';$('stick').style.top='34px';
+}
+$('joy').addEventListener('pointerup',joyEnd);
+$('joy').addEventListener('pointercancel',joyEnd);
+$('joy').addEventListener('contextmenu',e=>e.preventDefault());
 function clampArena(e){
  let p=e.mesh.position;let d=Math.hypot(p.x,p.z);if(d>16.5){p.x*=16.5/d;p.z*=16.5/d}
  pillars.forEach(pil=>{let dx=p.x-pil.x,dz=p.z-pil.z,dd=Math.hypot(dx,dz);if(dd<pil.r+.6&&dd>0){p.x=pil.x+dx/dd*(pil.r+.6);p.z=pil.z+dz/dd*(pil.r+.6)}});
