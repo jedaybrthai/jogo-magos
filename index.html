@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Arena dos Magos — Protótipo</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;font-family:system-ui,Arial,sans-serif;color:#fff}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#334,#0b1026 70%);z-index:20;padding:16px;text-align:center}
+h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
+.sub{opacity:.85;margin-bottom:18px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:min(980px,96vw)}
+.card{border:3px solid #ffffff33;border-radius:18px;padding:16px 10px;cursor:pointer;background:#ffffff14;transition:.15s}
+.card:hover{transform:translateY(-4px);border-color:#fff}
+.face{font-size:54px}.card b{display:block;font-size:22px;margin:6px}.card span{font-size:13px;opacity:.9;line-height:1.35;display:block}
+@media(max-width:700px){.cards{grid-template-columns:repeat(2,1fr)}.face{font-size:40px}}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+.barwrap{position:absolute;top:12px;width:min(300px,38vw)}
+#playerBars{left:12px}#npcBars{right:12px;text-align:right}
+.name{font-weight:800;text-shadow:0 2px 6px #000}
+.bar{height:16px;background:#0009;border:2px solid #fff8;border-radius:99px;overflow:hidden;margin:3px 0}
+.fill{height:100%;transition:width .15s}.hp{background:linear-gradient(90deg,#2e5,#8f8)}.mana{background:linear-gradient(90deg,#25f,#6df)}
+#score{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#000a;padding:8px 16px;border-radius:99px;font-weight:900}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;text-shadow:0 0 8px #000}
+#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(24px,6vw,52px);font-weight:900;text-shadow:0 4px 16px #000}
+#abilities{position:absolute;right:10px;bottom:92px;display:grid;grid-template-columns:repeat(3,58px);gap:8px;pointer-events:auto}
+.ab{height:58px;border-radius:16px;border:3px solid #fff7;background:#111c;color:#fff;font-size:24px;position:relative}
+.ab small{display:block;font-size:9px;font-weight:800}.ab.sel{border-color:#ffdf4d;box-shadow:0 0 16px #ffdf4d}.ab.cd{opacity:.35}
+#fire{position:absolute;right:16px;bottom:14px;width:92px;height:68px;border-radius:20px;border:3px solid #fff;background:linear-gradient(#f60,#c00);color:#fff;font-weight:900;pointer-events:auto}
+#jump{position:absolute;right:118px;bottom:14px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#123c;color:#fff;font-weight:900;pointer-events:auto}
+#joy{position:absolute;left:22px;bottom:22px;width:118px;height:118px;border:3px solid #fff6;border-radius:50%;background:#0005;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:#fffb}
+#hint{position:absolute;left:12px;bottom:150px;font-size:12px;background:#0008;padding:6px 9px;border-radius:10px}
+#end{display:none}
+button.big{background:#ffcf3f;border:0;padding:14px 28px;border-radius:99px;font-weight:900;font-size:18px;cursor:pointer}
+</style></head><body>
+<div id="game"></div>
+<div id="select" class="panel"><h1>🧙 Arena dos Magos</h1><div class="sub">Escolha seu mago. O computador escolhe outro. Melhor de 3 rounds!<br>📱 No celular, vire a tela na horizontal.</div><div class="cards" id="cards"></div></div>
+<div id="hud">
+ <div class="barwrap" id="playerBars"><div class="name" id="pName"></div><div class="bar"><div class="fill hp" id="pHp"></div></div><div class="bar"><div class="fill mana" id="pMana"></div></div></div>
+ <div class="barwrap" id="npcBars"><div class="name" id="nName"></div><div class="bar"><div class="fill hp" id="nHp"></div></div><div class="bar"><div class="fill mana" id="nMana"></div></div></div>
+ <div id="score">0 × 0</div><div id="cross">＋</div><div id="msg"></div>
+ <div id="hint">WASD mover • arrastar câmera • 1-5 magia • ESPAÇO disparar</div>
+ <div id="joy"><div id="stick"></div></div>
+ <div id="abilities"></div><button id="jump">PULAR</button><button id="fire">DISPARAR</button>
+</div>
+<div id="end" class="panel"><h1 id="endTitle"></h1><p id="endText"></p><button class="big" onclick="location.reload()">↻ Revanche</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const MAGES=[
+{name:'Ayo',icon:'⚡',color:0xffb020,skin:0x6b3a1f,desc:'Mago iorubá<br>Raio, maré, vento e raízes',abs:[['⚡','Xangô',0xffe14d,16],['🌊','Iemanjá',0x22aaff,11],['🌪️','Iansã',0xcc88ff,10],['🌿','Ossaim',0x33dd66,9],['✨','Ancestrais',0xffffff,30]]},
+{name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
+{name:'Nefer',icon:'☀️',color:0xffcc33,skin:0xa86632,desc:'Maga do Egito<br>Sol, areia e escaravelhos',abs:[['👁️','Hórus',0xffdd55,12],['🏜️','Areia',0xddaa55,10],['🪲','Escaravelho',0x33cc99,12],['☀️','Raio de Rá',0xffff66,17],['🌑','Anúbis',0x8844ff,30]]},
+{name:'Yara',icon:'🐆',color:0x22aa55,skin:0x8a5527,desc:'Xamã amazônica<br>Mata, onça e névoa',abs:[['🏹','Cipó',0x66dd44,12],['🐆','Onça',0xffaa22,15],['🌫️','Névoa',0xaaddcc,8],['🌧️','Chuva',0x44bbff,9],['🌳','Floresta',0x228833,30]]}];
+let scene,camera,renderer,player,npc,projectiles=[],pillars=[],keys={},yaw=0,pitch=.32,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
+const $=id=>document.getElementById(id);
+MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
+function makeMage(m){
+ let g=new THREE.Group();
+ let robe=new THREE.Mesh(new THREE.ConeGeometry(.65,1.7,10),new THREE.MeshLambertMaterial({color:m.color}));robe.position.y=.85;g.add(robe);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshLambertMaterial({color:m.skin}));head.position.y=1.95;g.add(head);
+ let hat=new THREE.Mesh(new THREE.ConeGeometry(.5,.9,10),new THREE.MeshLambertMaterial({color:m.color}));hat.position.y=2.55;hat.rotation.z=.15;g.add(hat);
+ let staff=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.8),new THREE.MeshLambertMaterial({color:0x6b3a1f}));staff.position.set(.65,1.25,.1);staff.rotation.z=-.25;g.add(staff);
+ let orb=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));orb.position.set(.88,2.15,.1);g.add(orb);
+ g.userData.orb=orb;return g;
+}
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x87b7ff);scene.fog=new THREE.Fog(0x87b7ff,35,80);
+ camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,200);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));$('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x334466,1.1));
+ let sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(10,20,5);scene.add(sun);
+ let floor=new THREE.Mesh(new THREE.CylinderGeometry(18,18,.4,40),new THREE.MeshLambertMaterial({color:0x8a7a5f}));floor.position.y=-.2;scene.add(floor);
+ let ring=new THREE.Mesh(new THREE.TorusGeometry(18,.25,8,60),new THREE.MeshBasicMaterial({color:0xffdf4d}));ring.rotation.x=Math.PI/2;ring.position.y=.1;scene.add(ring);
+ [[-7,-7],[7,-7],[-7,7],[7,7],[0,-11],[0,11]].forEach(p=>{
+  let pil=new THREE.Mesh(new THREE.CylinderGeometry(1,1.2,7,10),new THREE.MeshLambertMaterial({color:0xb8a888}));pil.position.set(p[0],3.5,p[1]);scene.add(pil);
+  let cap=new THREE.Mesh(new THREE.BoxGeometry(2.6,.6,2.6),new THREE.MeshLambertMaterial({color:0x8a7a5f}));cap.position.set(p[0],7.2,p[1]);scene.add(cap);
+  pillars.push({x:p[0],z:p[1],r:1.5});
+ });
+ for(let i=0;i<24;i++){let a=i/24*Math.PI*2;let t=new THREE.Mesh(new THREE.ConeGeometry(1.2,4,7),new THREE.MeshLambertMaterial({color:0x227744}));t.position.set(Math.cos(a)*25,2,Math.sin(a)*25);scene.add(t)}
+ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+}
+function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1}}
+function start(i){
+ init3D();let j;do{j=Math.floor(Math.random()*4)}while(j===i);
+ player=entity(MAGES[i],0,10);npc=entity(MAGES[j],0,-10);
+ $('pName').textContent=MAGES[i].icon+' '+MAGES[i].name;$('nName').textContent=MAGES[j].icon+' '+MAGES[j].name+' (NPC)';
+ $('select').style.display='none';$('hud').style.display='block';buildAbilities();playing=true;showMsg('ROUND 1 — LUTEM!');requestAnimationFrame(loop);
+}
+function buildAbilities(){
+ $('abilities').innerHTML='';
+ player.mage.abs.forEach((a,i)=>{let b=document.createElement('button');b.className='ab'+(i===selected?' sel':'');b.id='ab'+i;b.innerHTML=a[0]+'<small>'+a[1]+'</small>';b.onclick=()=>selectAb(i);$('abilities').appendChild(b)});
+}
+function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>b.classList.toggle('sel',j===i))}
+function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
+function cast(caster,target,idx,dir){
+ let a=caster.mage.abs[idx];let cost=idx===4?55:16+idx*4;let cd=idx===4?12:1.2+idx*.8;
+ if(caster.mana<cost||caster.cds[idx]>0)return false;
+ caster.mana-=cost;caster.cds[idx]=cd;
+ if(a[1]==='Círculo'||idx===1&&caster.mage.name==='Merlin'){caster.shield=4;showMsg('🛡️ Escudo!');return true}
+ let shots=idx===4?7:1;
+ for(let s=0;s<shots;s++){
+  let mesh=new THREE.Mesh(new THREE.SphereGeometry(idx===4?.42:.28,12,10),new THREE.MeshBasicMaterial({color:a[2]}));
+  let origin=caster.mesh.position.clone();origin.y=2;
+  mesh.position.copy(origin);
+  let d=dir.clone();d.x+=(Math.random()-.5)*(idx===4?.35:.03);d.z+=(Math.random()-.5)*(idx===4?.35:.03);d.y+=(Math.random()-.5)*.08;d.normalize();
+  scene.add(mesh);projectiles.push({mesh,vel:d.multiplyScalar(24),dmg:a[3],owner:caster,target,life:2.2,color:a[2]});
+ }
+ caster.mesh.userData.orb.material.color.setHex(a[2]);return true;
+}
+function fire(){
+ if(!playing)return;
+ let dir=new THREE.Vector3(-Math.sin(yaw),Math.tan(pitch)*.35,-Math.cos(yaw)).normalize();
+ if(!cast(player,npc,selected,dir))showMsg('Sem mana ou recarregando!');
+}
+function jump(e){if(e.mesh.position.y===0)e.vy=7}
+$('fire').onclick=fire;$('jump').onclick=()=>jump(player);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key>='1'&&e.key<='5')selectAb(+e.key-1);if(e.code==='Space'){e.preventDefault();fire()}if(e.key.toLowerCase()==='q')jump(player)});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+// camera drag (mouse + touch, ignoring HUD buttons)
+addEventListener('pointerdown',e=>{if(e.target.closest('button,#joy,.card'))return;drag={x:e.clientX,y:e.clientY,id:e.pointerId}});
+addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(-.15,Math.min(.85,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY});
+addEventListener('pointerup',()=>drag=null);
+// joystick
+let joyActive=null;
+$('joy').addEventListener('pointerdown',e=>{joyActive=e.pointerId;$('joy').setPointerCapture(e.pointerId)});
+$('joy').addEventListener('pointermove',e=>{if(e.pointerId!==joyActive)return;let r=$('joy').getBoundingClientRect();let dx=(e.clientX-r.left-59)/45,dy=(e.clientY-r.top-59)/45;let m=Math.min(1,Math.hypot(dx,dy));let a=Math.atan2(dy,dx);joyVec={x:Math.cos(a)*m,y:Math.sin(a)*m};$('stick').style.left=(34+joyVec.x*34)+'px';$('stick').style.top=(34+joyVec.y*34)+'px'});
+function joyEnd(){joyActive=null;joyVec={x:0,y:0};$('stick').style.left='34px';$('stick').style.top='34px'}
+$('joy').addEventListener('pointerup',joyEnd);$('joy').addEventListener('pointercancel',joyEnd);
+function clampArena(e){
+ let p=e.mesh.position;let d=Math.hypot(p.x,p.z);if(d>16.5){p.x*=16.5/d;p.z*=16.5/d}
+ pillars.forEach(pil=>{let dx=p.x-pil.x,dz=p.z-pil.z,dd=Math.hypot(dx,dz);if(dd<pil.r+.6&&dd>0){p.x=pil.x+dx/dd*(pil.r+.6);p.z=pil.z+dz/dd*(pil.r+.6)}});
+}
+function damage(e,amt){
+ if(e.shield>0)amt*=.25;e.hp=Math.max(0,e.hp-amt);
+ e.mesh.scale.set(1.15,.85,1.15);setTimeout(()=>e.mesh.scale.set(1,1,1),90);
+ if(e.hp<=0)endRound(e===npc);
+}
+function endRound(playerWon){
+ if(!playing)return;playing=false;wins[playerWon?0:1]++;updateHud();
+ if(wins[0]===2||wins[1]===2){
+  $('hud').style.display='none';$('end').style.display='flex';
+  $('endTitle').textContent=playerWon?'🏆 VITÓRIA!':'💀 Derrota';
+  $('endText').textContent=`Placar final: ${wins[0]} × ${wins[1]} — ${playerWon?'Você venceu o duelo de magos!':'O NPC venceu. Tente a revanche!'}`;
+  return;
+ }
+ round++;showMsg(playerWon?'🏆 Você venceu o round!':'💀 NPC venceu o round!');
+ setTimeout(()=>{resetRound();playing=true;showMsg('ROUND '+round+' — LUTEM!')},1800);
+}
+function resetRound(){
+ [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0]});
+ player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;
+ projectiles.forEach(p=>scene.remove(p.mesh));projectiles=[];
+}
+function updateHud(){
+ $('pHp').style.width=player.hp+'%';$('nHp').style.width=npc.hp+'%';
+ $('pMana').style.width=player.mana+'%';$('nMana').style.width=npc.mana+'%';
+ $('score').textContent=`${wins[0]} × ${wins[1]}  •  Round ${round}`;
+ player.cds.forEach((c,i)=>{let b=$('ab'+i);if(b)b.classList.toggle('cd',c>0)});
+}
+function loop(now){
+ requestAnimationFrame(loop);let dt=Math.min(.05,(now-last)/1000);last=now;
+ if(player){
+  // player movement relative to camera
+  let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
+  let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
+  if(playing&&(f||r)){
+   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt;
+   player.mesh.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;
+   player.mesh.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;
+  }
+  player.mesh.rotation.y=yaw+Math.PI;
+  // NPC AI
+  if(playing){
+   npc.aiT-=dt;let toP=player.mesh.position.clone().sub(npc.mesh.position);let dist=Math.hypot(toP.x,toP.z);toP.normalize();
+   if(npc.aiT<=0){npc.aiT=.7+Math.random();npc.strafe=Math.random()<.5?-1:1;
+     if(Math.random()<.75){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);cast(npc,player,idx,toP.clone())}
+     if(Math.random()<.18)jump(npc);
+   }
+   let want=dist>11?1:dist<6?-1:0;let sp=5.2*dt;
+   npc.mesh.position.x+=(toP.x*want + -toP.z*npc.strafe*.8)*sp;
+   npc.mesh.position.z+=(toP.z*want + toP.x*npc.strafe*.8)*sp;
+   npc.mesh.rotation.y=Math.atan2(toP.x,toP.z);
+  }
+  [player,npc].forEach(e=>{
+   clampArena(e);e.mana=Math.min(100,e.mana+11*dt);e.shield=Math.max(0,e.shield-dt);
+   e.cds=e.cds.map(c=>Math.max(0,c-dt));
+   if(e.vy||e.mesh.position.y>0){e.mesh.position.y+=e.vy*dt;e.vy-=20*dt;if(e.mesh.position.y<=0){e.mesh.position.y=0;e.vy=0}}
+   e.mesh.userData.orb.scale.setScalar(1+Math.sin(now*.008)*.18);
+  });
+  // projectiles
+  for(let i=projectiles.length-1;i>=0;i--){let p=projectiles[i];p.life-=dt;p.mesh.position.addScaledVector(p.vel,dt);
+   let tp=p.target.mesh.position;let hit=Math.hypot(p.mesh.position.x-tp.x,p.mesh.position.z-tp.z)<.9&&Math.abs(p.mesh.position.y-(tp.y+1.4))<1.6;
+   if(hit&&playing)damage(p.target,p.dmg);
+   if(hit||p.life<=0||p.mesh.position.y<0){scene.remove(p.mesh);projectiles.splice(i,1)}
+  }
+  // third-person camera
+  let camDist=9;let cx=player.mesh.position.x+Math.sin(yaw)*Math.cos(pitch)*camDist;
+  let cz=player.mesh.position.z+Math.cos(yaw)*Math.cos(pitch)*camDist;
+  let cy=player.mesh.position.y+2+Math.sin(pitch)*camDist;
+  camera.position.set(cx,cy,cz);camera.lookAt(player.mesh.position.x,player.mesh.position.y+2,player.mesh.position.z);
+  updateHud();
+ }
+ if(renderer)renderer.render(scene,camera);
+}
+</script></body></html>
