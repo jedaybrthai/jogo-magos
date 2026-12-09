@@ -31,10 +31,12 @@ h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
 #joyStick{position:fixed;width:54px;height:54px;border-radius:50%;background:#fffb;pointer-events:none;display:none;z-index:12;transform:translate(-50%,-50%)}
 #hint{position:absolute;left:12px;bottom:150px;font-size:12px;background:#0008;padding:6px 9px;border-radius:10px}
 #end{display:none}
+#blind{position:fixed;inset:0;background:radial-gradient(circle,#ddaa55cc,#8a6420ee);z-index:9;pointer-events:none;opacity:0;transition:opacity .2s}
 button.big{background:#ffcf3f;border:0;padding:14px 28px;border-radius:99px;font-weight:900;font-size:18px;cursor:pointer}
 </style></head><body>
 <div id="game"></div>
 <div id="select" class="panel"><h1>🧙 Arena dos Magos</h1><div class="sub">Escolha seu mago. O computador escolhe outro. Melhor de 3 rounds!<br>📱 No celular, vire a tela na horizontal.</div><div class="cards" id="cards"></div></div>
+<div id="blind"></div>
 <div id="hud">
  <div class="barwrap" id="playerBars"><div class="name" id="pName"></div><div class="bar"><div class="fill hp" id="pHp"></div></div><div class="bar"><div class="fill mana" id="pMana"></div></div></div>
  <div class="barwrap" id="npcBars"><div class="name" id="nName"></div><div class="bar"><div class="fill hp" id="nHp"></div></div><div class="bar"><div class="fill mana" id="nMana"></div></div></div>
@@ -51,17 +53,29 @@ const MAGES=[
 {name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
 {name:'Nefer',icon:'☀️',color:0xffcc33,skin:0xa86632,desc:'Maga do Egito<br>Sol, areia e escaravelhos',abs:[['👁️','Hórus',0xffdd55,12],['🏜️','Areia',0xddaa55,10],['🪲','Escaravelho',0x33cc99,12],['☀️','Raio de Rá',0xffff66,17],['🌑','Anúbis',0x8844ff,30]]},
 {name:'Yara',icon:'🐆',color:0x22aa55,skin:0x8a5527,desc:'Xamã amazônica<br>Mata, onça e névoa',abs:[['🏹','Cipó',0x66dd44,12],['🐆','Onça',0xffaa22,15],['🌫️','Névoa',0xaaddcc,8],['🌧️','Chuva',0x44bbff,9],['🌳','Floresta',0x228833,30]]}];
-let scene,camera,renderer,player,npc,projectiles=[],pillars=[],keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
+let scene,camera,renderer,player,npc,projectiles=[],pillars=[],particles=[],runes=[],shake=0,keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
 const $=id=>document.getElementById(id);
 MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
 function makeMage(m){
- let g=new THREE.Group();
- let robe=new THREE.Mesh(new THREE.ConeGeometry(.65,1.7,10),new THREE.MeshLambertMaterial({color:m.color}));robe.position.y=.85;g.add(robe);
- let head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshLambertMaterial({color:m.skin}));head.position.y=1.95;g.add(head);
- let hat=new THREE.Mesh(new THREE.ConeGeometry(.5,.9,10),new THREE.MeshLambertMaterial({color:m.color}));hat.position.y=2.55;hat.rotation.z=.15;g.add(hat);
- let staff=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.8),new THREE.MeshLambertMaterial({color:0x6b3a1f}));staff.position.set(.65,1.25,.1);staff.rotation.z=-.25;g.add(staff);
- let orb=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));orb.position.set(.88,2.15,.1);g.add(orb);
- g.userData.orb=orb;return g;
+ let g=new THREE.Group();let body=new THREE.Group();g.add(body);
+ let robeMat=new THREE.MeshLambertMaterial({color:m.color});
+ let robe=new THREE.Mesh(new THREE.ConeGeometry(.65,1.7,10),robeMat);robe.position.y=.85;body.add(robe);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshLambertMaterial({color:m.skin}));head.position.y=1.95;body.add(head);
+ let hat=new THREE.Mesh(new THREE.ConeGeometry(.5,.9,10),new THREE.MeshLambertMaterial({color:m.color}));hat.position.y=2.55;hat.rotation.z=.15;body.add(hat);
+ // Braço + cajado num pivô no ombro: levanta ao conjurar.
+ let armPivot=new THREE.Group();armPivot.position.set(.5,1.65,.05);body.add(armPivot);
+ let arm=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,.75),new THREE.MeshLambertMaterial({color:m.color}));
+ arm.position.set(.18,-.18,0);arm.rotation.z=-1.0;armPivot.add(arm);
+ let staff=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.8),new THREE.MeshLambertMaterial({color:0x6b3a1f}));
+ staff.position.set(.38,-.35,.05);staff.rotation.z=-.25;armPivot.add(staff);
+ let orb=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffffff}));
+ orb.position.set(.6,.5,.05);armPivot.add(orb);
+ let shieldMesh=new THREE.Mesh(new THREE.SphereGeometry(1.15,18,14),
+  new THREE.MeshBasicMaterial({color:0x66ccff,transparent:true,opacity:.28,depthWrite:false}));
+ shieldMesh.position.y=1.35;shieldMesh.visible=false;g.add(shieldMesh);
+ let mats=[];body.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;mats.push(o.material)}});
+ g.userData={orb,body,armPivot,hat,shieldMesh,mats};
+ return g;
 }
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87b7ff);scene.fog=new THREE.Fog(0x87b7ff,35,80);
@@ -79,7 +93,7 @@ function init3D(){
  for(let i=0;i<24;i++){let a=i/24*Math.PI*2;let t=new THREE.Mesh(new THREE.ConeGeometry(1.2,4,7),new THREE.MeshLambertMaterial({color:0x227744}));t.position.set(Math.cos(a)*25,2,Math.sin(a)*25);scene.add(t)}
  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 }
-function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1}}
+function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1,bindT:0,slowT:0,blindT:0,invisT:0,poisonT:0,markT:0,spinT:0,spinA:0,castT:0,hurtT:0,dead:false,deadT:0,walk:0,moveAmt:0,push:{x:0,z:0},prevX:x,prevZ:z,squash:0}}
 function start(i){
  init3D();let j;do{j=Math.floor(Math.random()*4)}while(j===i);
  player=entity(MAGES[i],0,10);npc=entity(MAGES[j],0,-10);
@@ -92,20 +106,72 @@ function buildAbilities(){
 }
 function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>b.classList.toggle('sel',j===i))}
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
+// ===== Partículas reutilizáveis (pool limitado p/ mobile) =====
+function spawnParticles(pos,color,n,speed,life,size,up){
+ for(let i=0;i<n;i++){
+  let pt=particles.find(q=>q.life<=0);
+  if(!pt){if(particles.length>=240)return;
+   let mesh=new THREE.Mesh(new THREE.SphereGeometry(1,6,5),new THREE.MeshBasicMaterial({transparent:true}));
+   mesh.visible=false;scene.add(mesh);pt={mesh,vel:new THREE.Vector3(),life:0,max:1,size:.1};particles.push(pt);}
+  pt.life=pt.max=life*(0.6+Math.random()*0.7);pt.size=size*(0.6+Math.random()*0.8);
+  pt.mesh.visible=true;pt.mesh.position.copy(pos);pt.mesh.material.color.setHex(color);pt.mesh.material.opacity=1;
+  let a=Math.random()*Math.PI*2,r=speed*(0.3+Math.random()*0.7);
+  pt.vel.set(Math.cos(a)*r,(Math.random()-0.3)*(up||speed),Math.sin(a)*r);
+ }
+}
+function updateParticles(dt){
+ particles.forEach(pt=>{if(pt.life<=0)return;pt.life-=dt;
+  if(pt.life<=0){pt.mesh.visible=false;return}
+  pt.vel.y-=6*dt;pt.mesh.position.addScaledVector(pt.vel,dt);
+  if(pt.mesh.position.y<0.05)pt.mesh.position.y=0.05;
+  let k=pt.life/pt.max;pt.mesh.scale.setScalar(pt.size*k);pt.mesh.material.opacity=k;});
+}
+function spawnRune(e,color){
+ let grp=new THREE.Group();
+ [1.6,1.15].forEach((r,i)=>{let ring=new THREE.Mesh(new THREE.TorusGeometry(r,.05,6,40),
+  new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));
+  ring.rotation.x=Math.PI/2;ring.position.y=.06+i*.03;grp.add(ring)});
+ for(let i=0;i<8;i++){let a=i/8*Math.PI*2;
+  let tick=new THREE.Mesh(new THREE.BoxGeometry(.12,.05,.45),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));
+  tick.position.set(Math.cos(a)*1.38,.07,Math.sin(a)*1.38);tick.rotation.y=-a;grp.add(tick)}
+ grp.position.copy(e.mesh.position);grp.position.y=0;scene.add(grp);
+ runes.push({grp,life:1.4});spawnParticles(e.mesh.position.clone().setY(.4),color,26,3,0.9,.14,5);
+}
+function updateRunes(dt){
+ for(let i=runes.length-1;i>=0;i--){let r=runes[i];r.life-=dt;r.grp.rotation.y+=dt*2.2;
+  r.grp.scale.setScalar(1+(1.4-r.life)*0.35);
+  r.grp.children.forEach(c=>c.material.opacity=Math.max(0,r.life/1.4));
+  if(r.life<=0){scene.remove(r.grp);runes.splice(i,1)}}
+}
 function cast(caster,target,idx,dir){
  let a=caster.mage.abs[idx];let cost=idx===4?55:16+idx*4;let cd=idx===4?12:1.2+idx*.8;
- if(caster.mana<cost||caster.cds[idx]>0)return false;
- caster.mana-=cost;caster.cds[idx]=cd;
- if(a[1]==='Círculo'||idx===1&&caster.mage.name==='Merlin'){caster.shield=4;showMsg('🛡️ Escudo!');return true}
+ if(caster.mana<cost||caster.cds[idx]>0||caster.bindT>0||caster.dead)return false;
+ caster.mana-=cost;caster.cds[idx]=cd;caster.castT=.45;
+ caster.mesh.userData.orb.material.color.setHex(a[2]);
+ let name=a[1];
+ // Habilidades próprias (sem projétil)
+ if(name==='Círculo'){caster.shield=4;spawnParticles(caster.mesh.position.clone().setY(1.4),a[2],20,2.5,.7,.13,3);return true}
+ if(name==='Névoa'){caster.invisT=3.5;spawnParticles(caster.mesh.position.clone().setY(1.2),a[2],24,2,1,.18,2);return true}
+ if(name==='Chuva'){caster.hp=Math.min(100,caster.hp+18);spawnParticles(caster.mesh.position.clone().setY(2.6),a[2],30,1.6,1,.13,-1);updateHud();return true}
+ if(name==='Onça'){let d=dir.clone();d.y=0;d.normalize();caster.push.x+=d.x*15;caster.push.z+=d.z*15;
+  spawnParticles(caster.mesh.position.clone().setY(1),a[2],22,3,.6,.15,2)}
+ if(idx===4){spawnRune(caster,a[2]);shake=Math.max(shake,.18);
+  if(name==='Ancestrais')caster.hp=Math.min(100,caster.hp+15);}
+ // Comportamento por habilidade
+ let kind={ 'Iemanjá':'wave','Iansã':'wind','Ossaim':'bind','Correntes':'bind','Cipó':'bind',
+  'Areia':'blind','Escaravelho':'homing','Arcano':'homing','Explosão':'splash','Meteoros':'splash',
+  'Anúbis':'pull','Floresta':'bind','Xangô':'bolt','Raio de Rá':'beam','Hórus':'mark'}[name]||'bolt';
  let shots=idx===4?7:1;
- for(let s=0;s<shots;s++){
+ for(let s2=0;s2<shots;s2++){
   let mesh=new THREE.Mesh(new THREE.SphereGeometry(idx===4?.42:.28,12,10),new THREE.MeshBasicMaterial({color:a[2]}));
-  let origin=caster.mesh.position.clone();origin.y=2;
-  mesh.position.copy(origin);
-  let d=dir.clone();d.x+=(Math.random()-.5)*(idx===4?.35:.03);d.z+=(Math.random()-.5)*(idx===4?.35:.03);d.y+=(Math.random()-.5)*.08;d.normalize();
-  scene.add(mesh);projectiles.push({mesh,vel:d.multiplyScalar(24),dmg:a[3],owner:caster,target,life:2.2,color:a[2]});
+  let origin=caster.mesh.position.clone();origin.y=2.1;mesh.position.copy(origin);
+  let d=dir.clone();d.x+=(Math.random()-.5)*(idx===4?.35:.03);d.z+=(Math.random()-.5)*(idx===4?.35:.03);
+  d.y+=(Math.random()-.5)*.08;d.normalize();
+  let speed=kind==='beam'?40:kind==='wave'?17:24;
+  scene.add(mesh);
+  projectiles.push({mesh,vel:d.multiplyScalar(speed),dmg:a[3],owner:caster,target,life:2.2,color:a[2],kind,name,trail:0});
  }
- caster.mesh.userData.orb.material.color.setHex(a[2]);return true;
+ return true;
 }
 function fire(){
  if(!playing)return;
@@ -116,7 +182,7 @@ function fire(){
  let dir=aim.sub(origin).normalize();
  if(!cast(player,npc,selected,dir))showMsg('Sem mana ou recarregando!');
 }
-function jump(e){if(e.mesh.position.y===0)e.vy=7}
+function jump(e){if(e.mesh.position.y===0&&e.bindT<=0&&!e.dead){e.vy=7;e.squash=-.35}}
 // ===== Sistema de toque reescrito do zero =====
 // Um único ouvinte no window. Cada pointerId entra num mapa com um papel:
 // 'joy' (metade esquerda), 'cam' (metade direita fora dos botões) ou 'btn'.
@@ -192,10 +258,32 @@ function clampArena(e){
  let p=e.mesh.position;let d=Math.hypot(p.x,p.z);if(d>16.5){p.x*=16.5/d;p.z*=16.5/d}
  pillars.forEach(pil=>{let dx=p.x-pil.x,dz=p.z-pil.z,dd=Math.hypot(dx,dz);if(dd<pil.r+.6&&dd>0){p.x=pil.x+dx/dd*(pil.r+.6);p.z=pil.z+dz/dd*(pil.r+.6)}});
 }
-function damage(e,amt){
- if(e.shield>0)amt*=.25;e.hp=Math.max(0,e.hp-amt);
- e.mesh.scale.set(1.15,.85,1.15);setTimeout(()=>e.mesh.scale.set(1,1,1),90);
- if(e.hp<=0)endRound(e===npc);
+function damage(e,amt,src){
+ if(e.dead)return;
+ if(e.shield>0)amt*=.25;
+ if(e.markT>0){amt*=1.35;e.markT=0}
+ e.hp=Math.max(0,e.hp-amt);e.hurtT=.28;
+ spawnParticles(e.mesh.position.clone().setY(1.5),0xff5544,14,4,.55,.13,4);
+ if(e===player)shake=Math.max(shake,.22);else shake=Math.max(shake,.1);
+ if(e.hp<=0){e.dead=true;spawnParticles(e.mesh.position.clone().setY(1.2),0xffffff,36,5,1,.16,5);endRound(e===npc)}
+}
+function applyHit(p){
+ let t=p.target,dir=p.vel.clone();dir.y=0;
+ if(dir.lengthSq()>0)dir.normalize();
+ damage(t,p.dmg,p.owner);
+ spawnParticles(p.mesh.position.clone(),p.color,p.kind==='splash'?34:18,5,.7,.15,5);
+ shake=Math.max(shake,p.kind==='splash'?.3:.12);
+ if(p.kind==='wave'){t.push.x+=dir.x*13;t.push.z+=dir.z*13}
+ if(p.kind==='wind'){t.spinT=1.1;t.push.x+=dir.x*8-dir.z*6;t.push.z+=dir.z*8+dir.x*6}
+ if(p.kind==='bind'){t.bindT=Math.max(t.bindT,p.name==='Floresta'?2.4:1.8);
+  spawnParticles(t.mesh.position.clone().setY(.3),0x33dd66,24,2,1,.14,4);
+  if(p.name==='Cipó')t.poisonT=3;}
+ if(p.kind==='blind'){t.blindT=2.6;t.slowT=2.6}
+ if(p.kind==='mark'){t.markT=4;spawnParticles(t.mesh.position.clone().setY(2.8),0xffdd55,16,1.5,.8,.13,1)}
+ if(p.kind==='pull'){let to=p.owner.mesh.position.clone().sub(t.mesh.position);to.y=0;to.normalize();
+  t.push.x+=to.x*14;t.push.z+=to.z*14}
+ if(p.kind==='splash'){let d=Math.hypot(t.mesh.position.x-p.mesh.position.x,t.mesh.position.z-p.mesh.position.z);
+  if(d>0.9&&d<3.2)damage(t,p.dmg*.5,p.owner)}
 }
 function endRound(playerWon){
  if(!playing)return;playing=false;wins[playerWon?0:1]++;updateHud();
@@ -209,7 +297,7 @@ function endRound(playerWon){
  setTimeout(()=>{resetRound();playing=true;showMsg('ROUND '+round+' — LUTEM!')},1800);
 }
 function resetRound(){
- [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0]});
+ [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=0;e.mesh.scale.set(1,1,1)});
  player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.08;
  projectiles.forEach(p=>scene.remove(p.mesh));projectiles=[];
 }
@@ -225,8 +313,8 @@ function loop(now){
   // player movement relative to camera
   let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
   let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
-  if(playing&&(f||r)){
-   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt;
+  if(playing&&(f||r)&&player.bindT<=0){
+   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt*(player.slowT>0?.45:1)*(player.spinT>0?.35:1);
    player.mesh.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;
    player.mesh.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;
   }
@@ -235,25 +323,71 @@ function loop(now){
   if(playing){
    npc.aiT-=dt;let toP=player.mesh.position.clone().sub(npc.mesh.position);let dist=Math.hypot(toP.x,toP.z);toP.normalize();
    if(npc.aiT<=0){npc.aiT=.7+Math.random();npc.strafe=Math.random()<.5?-1:1;
-     if(Math.random()<.75){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);cast(npc,player,idx,toP.clone())}
+     if(Math.random()<.75&&npc.bindT<=0&&player.invisT<=0){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);cast(npc,player,idx,toP.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?.9:.12),0,(Math.random()-.5)*(npc.blindT>0?.9:.12))).normalize())}
      if(Math.random()<.18)jump(npc);
    }
-   let want=dist>11?1:dist<6?-1:0;let sp=5.2*dt;
+   let want=npc.bindT>0?0:dist>11?1:dist<6?-1:0;let sp=5.2*dt*(npc.slowT>0?.45:1)*(npc.spinT>0?.35:1);
    npc.mesh.position.x+=(toP.x*want + -toP.z*npc.strafe*.8)*sp;
    npc.mesh.position.z+=(toP.z*want + toP.x*npc.strafe*.8)*sp;
    npc.mesh.rotation.y=Math.atan2(toP.x,toP.z);
   }
   [player,npc].forEach(e=>{
+   // empurrão/puxão físico com atrito
+   e.mesh.position.x+=e.push.x*dt;e.mesh.position.z+=e.push.z*dt;
+   e.push.x*=Math.pow(.02,dt);e.push.z*=Math.pow(.02,dt);
    clampArena(e);e.mana=Math.min(100,e.mana+11*dt);e.shield=Math.max(0,e.shield-dt);
    e.cds=e.cds.map(c=>Math.max(0,c-dt));
-   if(e.vy||e.mesh.position.y>0){e.mesh.position.y+=e.vy*dt;e.vy-=20*dt;if(e.mesh.position.y<=0){e.mesh.position.y=0;e.vy=0}}
-   e.mesh.userData.orb.scale.setScalar(1+Math.sin(now*.008)*.18);
+   ['bindT','slowT','blindT','invisT','markT','castT','hurtT'].forEach(k=>e[k]=Math.max(0,e[k]-dt));
+   if(e.spinT>0){e.spinT-=dt;e.spinA+=dt*14}else e.spinA*=Math.pow(.001,dt);
+   if(e.poisonT>0){e.poisonT-=dt;e.hp=Math.max(1,e.hp-2.2*dt);
+    if(Math.random()<dt*8)spawnParticles(e.mesh.position.clone().setY(1.2),0x66dd44,2,1,.6,.11,2)}
+   if(e.vy||e.mesh.position.y>0){e.mesh.position.y+=e.vy*dt;e.vy-=20*dt;
+    if(e.mesh.position.y<=0){e.mesh.position.y=0;e.vy=0;e.squash=.4;
+     spawnParticles(e.mesh.position.clone().setY(.15),0xccbb99,8,2,.45,.11,2)}}
+   // ===== Animação procedural =====
+   let dx=e.mesh.position.x-e.prevX,dz=e.mesh.position.z-e.prevZ;
+   e.prevX=e.mesh.position.x;e.prevZ=e.mesh.position.z;
+   let speed=dt>0?Math.hypot(dx,dz)/dt:0;
+   e.moveAmt+=((speed>0.6?1:0)-e.moveAmt)*Math.min(1,dt*8);
+   e.walk+=dt*(4+speed*1.4);
+   let u=e.mesh.userData,body=u.body;
+   e.squash*=Math.pow(.0005,dt);
+   let air=e.mesh.position.y>0.05;
+   let bob=e.moveAmt*Math.abs(Math.sin(e.walk))*.14+Math.sin(now*.0022)*.025; // andar + respiração
+   body.position.y=bob;
+   body.rotation.z=Math.sin(e.walk)*.09*e.moveAmt+(e.hurtT>0?Math.sin(now*.09)*.14:0); // balanço + tranco
+   body.rotation.x=e.moveAmt*.13+(air?-.18:0)+(e.hurtT>0?-.22:0); // inclina andando/no ar/dano
+   body.rotation.y=e.spinA;
+   let sy=1-e.squash*.35+(air?.12:0),sxz=1+e.squash*.25;
+   body.scale.set(sxz,sy,sxz); // agacha no pulo/pouso, estica no ar
+   // braço/cajado: levanta ao conjurar, balança andando
+   let castK=e.castT>0?Math.sin((0.45-e.castT)/0.45*Math.PI):0;
+   u.armPivot.rotation.z=-castK*1.5+Math.sin(e.walk)*.18*e.moveAmt;
+   u.armPivot.rotation.x=-castK*.5;
+   u.hat.rotation.z=.15+Math.sin(e.walk*1.3)*.07*e.moveAmt;
+   u.orb.scale.setScalar(1+Math.sin(now*.008)*.18+castK*.9);
+   // escudo visível + invisibilidade
+   u.shieldMesh.visible=e.shield>0;
+   if(e.shield>0){u.shieldMesh.scale.setScalar(1+Math.sin(now*.01)*.06);u.shieldMesh.rotation.y+=dt*2}
+   let op=e.invisT>0?.22:1;u.mats.forEach(m=>m.opacity=op);
+   // morte: cai de costas
+   if(e.dead){e.deadT+=dt;body.rotation.x=-Math.min(Math.PI/2,e.deadT*3.2);body.rotation.z=0;body.position.y=Math.max(0,.35-e.deadT)}
   });
+  $('blind').style.opacity=player.blindT>0?Math.min(.85,player.blindT):0;
+  updateParticles(dt);updateRunes(dt);
   // projectiles
-  for(let i=projectiles.length-1;i>=0;i--){let p=projectiles[i];p.life-=dt;p.mesh.position.addScaledVector(p.vel,dt);
+  for(let i=projectiles.length-1;i>=0;i--){let p=projectiles[i];p.life-=dt;
+   if(p.kind==='homing'&&p.target.invisT<=0){ // persegue o alvo
+    let want=p.target.mesh.position.clone();want.y+=1.5;want.sub(p.mesh.position).normalize().multiplyScalar(p.vel.length());
+    p.vel.lerp(want,Math.min(1,dt*3.2));}
+   p.mesh.position.addScaledVector(p.vel,dt);
+   p.trail-=dt;if(p.trail<=0){p.trail=.03;spawnParticles(p.mesh.position.clone(),p.color,1,.4,.35,.12,.4)}
    let tp=p.target.mesh.position;let hit=Math.hypot(p.mesh.position.x-tp.x,p.mesh.position.z-tp.z)<.9&&Math.abs(p.mesh.position.y-(tp.y+1.4))<1.6;
-   if(hit&&playing)damage(p.target,p.dmg);
-   if(hit||p.life<=0||p.mesh.position.y<0){scene.remove(p.mesh);projectiles.splice(i,1)}
+   if(hit&&playing)applyHit(p);
+   if(hit||p.life<=0||p.mesh.position.y<0){
+    if(!hit&&p.kind==='splash'&&playing)applyHit(p); // explosão em área no chão
+    else if(!hit)spawnParticles(p.mesh.position.clone(),p.color,8,2.5,.4,.11,3);
+    scene.remove(p.mesh);projectiles.splice(i,1)}
   }
   // Câmera over-shoulder próxima (estilo HUD v2): mago grande à esquerda,
   // enquadrado da coxa pra cima, mira central livre à direita da cabeça.
@@ -266,7 +400,7 @@ function loop(now){
   pillars.forEach(pil=>{let dx=cx-pil.x,dz=cz-pil.z,dd=Math.hypot(dx,dz);
    if(dd<pil.r+.35&&dd>0){cx=pil.x+dx/dd*(pil.r+.35);cz=pil.z+dz/dd*(pil.r+.35)}});
   let cy=player.mesh.position.y*.7+1.96+Math.sin(pitch)*.9;
-  camera.position.set(cx,cy,cz);
+  shake*=Math.pow(.0001,dt);camera.position.set(cx+(Math.random()-.5)*shake,cy+(Math.random()-.5)*shake,cz+(Math.random()-.5)*shake);
   // Olha na direção da mira (pitch>0 = olhar pra baixo), não pro mago:
   // é isso que joga o personagem pra esquerda/baixo e libera o centro.
   camera.lookAt(cx+fwdX*Math.cos(pitch)*12,cy-Math.sin(pitch)*12,cz+fwdZ*Math.cos(pitch)*12);
