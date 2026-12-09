@@ -51,7 +51,7 @@ const MAGES=[
 {name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
 {name:'Nefer',icon:'☀️',color:0xffcc33,skin:0xa86632,desc:'Maga do Egito<br>Sol, areia e escaravelhos',abs:[['👁️','Hórus',0xffdd55,12],['🏜️','Areia',0xddaa55,10],['🪲','Escaravelho',0x33cc99,12],['☀️','Raio de Rá',0xffff66,17],['🌑','Anúbis',0x8844ff,30]]},
 {name:'Yara',icon:'🐆',color:0x22aa55,skin:0x8a5527,desc:'Xamã amazônica<br>Mata, onça e névoa',abs:[['🏹','Cipó',0x66dd44,12],['🐆','Onça',0xffaa22,15],['🌫️','Névoa',0xaaddcc,8],['🌧️','Chuva',0x44bbff,9],['🌳','Floresta',0x228833,30]]}];
-let scene,camera,renderer,player,npc,projectiles=[],pillars=[],keys={},yaw=0,pitch=.32,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
+let scene,camera,renderer,player,npc,projectiles=[],pillars=[],keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
 const $=id=>document.getElementById(id);
 MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
 function makeMage(m){
@@ -65,7 +65,7 @@ function makeMage(m){
 }
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87b7ff);scene.fog=new THREE.Fog(0x87b7ff,35,80);
- camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,200);
+ camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));$('game').appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xffffff,0x334466,1.1));
  let sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(10,20,5);scene.add(sun);
@@ -109,7 +109,11 @@ function cast(caster,target,idx,dir){
 }
 function fire(){
  if(!playing)return;
- let dir=new THREE.Vector3(-Math.sin(yaw),Math.tan(pitch)*.35,-Math.cos(yaw)).normalize();
+ // Mira convergente: o tiro sai do mago em direção ao ponto da mira central.
+ let look=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),-Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+ let aim=camera.position.clone().addScaledVector(look,18);
+ let origin=player.mesh.position.clone();origin.y+=2;
+ let dir=aim.sub(origin).normalize();
  if(!cast(player,npc,selected,dir))showMsg('Sem mana ou recarregando!');
 }
 function jump(e){if(e.mesh.position.y===0)e.vy=7}
@@ -169,7 +173,7 @@ addEventListener('pointermove',e=>{
  else if(p.role==='cam'){
   e.preventDefault();
   yaw-=(e.clientX-p.x)*0.009;
-  pitch=Math.max(-.15,Math.min(.85,pitch+(e.clientY-p.y)*0.005));
+  pitch=Math.max(-.45,Math.min(.55,pitch+(e.clientY-p.y)*0.005));
   p.x=e.clientX;p.y=e.clientY;
  }
 },{passive:false});
@@ -206,7 +210,7 @@ function endRound(playerWon){
 }
 function resetRound(){
  [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0]});
- player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;
+ player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.08;
  projectiles.forEach(p=>scene.remove(p.mesh));projectiles=[];
 }
 function updateHud(){
@@ -251,11 +255,21 @@ function loop(now){
    if(hit&&playing)damage(p.target,p.dmg);
    if(hit||p.life<=0||p.mesh.position.y<0){scene.remove(p.mesh);projectiles.splice(i,1)}
   }
-  // third-person camera
-  let camDist=9;let cx=player.mesh.position.x+Math.sin(yaw)*Math.cos(pitch)*camDist;
-  let cz=player.mesh.position.z+Math.cos(yaw)*Math.cos(pitch)*camDist;
-  let cy=player.mesh.position.y+2+Math.sin(pitch)*camDist;
-  camera.position.set(cx,cy,cz);camera.lookAt(player.mesh.position.x,player.mesh.position.y+2,player.mesh.position.z);
+  // Câmera over-shoulder próxima (estilo HUD v2): mago grande à esquerda,
+  // enquadrado da coxa pra cima, mira central livre à direita da cabeça.
+  const camDist=2.45,shoulder=.86;
+  const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw);       // frente do mago
+  const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);    // direita da câmera
+  let cx=player.mesh.position.x-fwdX*camDist+rightX*shoulder;
+  let cz=player.mesh.position.z-fwdZ*camDist+rightZ*shoulder;
+  // Não deixa a câmera entrar num pilar.
+  pillars.forEach(pil=>{let dx=cx-pil.x,dz=cz-pil.z,dd=Math.hypot(dx,dz);
+   if(dd<pil.r+.35&&dd>0){cx=pil.x+dx/dd*(pil.r+.35);cz=pil.z+dz/dd*(pil.r+.35)}});
+  let cy=player.mesh.position.y*.7+1.96+Math.sin(pitch)*.9;
+  camera.position.set(cx,cy,cz);
+  // Olha na direção da mira (pitch>0 = olhar pra baixo), não pro mago:
+  // é isso que joga o personagem pra esquerda/baixo e libera o centro.
+  camera.lookAt(cx+fwdX*Math.cos(pitch)*12,cy-Math.sin(pitch)*12,cz+fwdZ*Math.cos(pitch)*12);
   updateHud();
  }
  if(renderer)renderer.render(scene,camera);
