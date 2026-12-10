@@ -549,6 +549,10 @@ function makeVrmObaluaiye(m,vrm){
   fr.position.set(Math.cos(a)*.07,.82,Math.sin(a)*.07);
   fr.rotation.set(Math.PI+Math.sin(a)*.35,0,-Math.cos(a)*.35);staff.add(fr)}
  const rightHand=raw('rightHand');
+ // Bases e pontas dos dedos direitos: o cajado é posicionado no centro
+ // da palma/dedos dobrados, não no pulso, para a pegada fechar no cabo.
+ const gripPoints=['Index','Middle','Ring','Little'].flatMap(f=>
+  [raw('right'+f+'Proximal'),raw('right'+f+'Distal')]).filter(Boolean);
  // Cajado fica no grupo do corpo e segue a posição da mão a cada frame
  // (animateVrmObaluaiye): preso direto no osso ele entortava com o braço.
  staff.position.set(-.3,1.05,.12);staff.rotation.z=.1;body.add(staff);
@@ -581,6 +585,13 @@ function makeVrmObaluaiye(m,vrm){
   'leftLowerArm','rightLowerArm','leftHand','rightHand',
   'leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg',
   'leftFoot','rightFoot'];
+ // Dedos: polegar usa Metacarpal/Proximal/Distal no three-vrm; os
+ // demais usam Proximal/Intermediate/Distal. Todos existem neste VRM.
+ ['left','right'].forEach(side=>{
+  boneNames.push(side+'ThumbMetacarpal',side+'ThumbProximal',side+'ThumbDistal');
+  ['Index','Middle','Ring','Little'].forEach(f=>
+   boneNames.push(side+f+'Proximal',side+f+'Intermediate',side+f+'Distal'));
+ });
  const bones={},rest={};
  boneNames.forEach(name=>{
   const node=vrm.humanoid.getNormalizedBoneNode(name);
@@ -588,7 +599,7 @@ function makeVrmObaluaiye(m,vrm){
   if(node)rest[name]={pos:node.position.clone(),rot:node.rotation.clone()};
  });
  g.userData={orb,body:pivot,armPivot:bones.rightUpperArm,hat:head,shieldMesh,mats,
-  vrmRig:{vrm,bones,rest,rocks,staff,rightHand,body,cocoonMesh,shell}};
+  vrmRig:{vrm,bones,rest,rocks,staff,rightHand,gripPoints,body,cocoonMesh,shell}};
  return g;
 }
 function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
@@ -605,58 +616,84 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
  if(B.hips&&rest.hips){
   B.hips.position.copy(rest.hips.pos);
   B.hips.position.y+=Math.abs(Math.sin(w))*.035*mv+Math.sin(now*.0022)*.008
-   -crouch*.28-tuck*.3+(air?.03:0);
+   -crouch*.32-tuck*.3+(air?.03:0);
   B.hips.position.x+=sw*.025*mv;
  }
- // Agachamento natural: quadril desce 0,28 com coxa 0,92/joelho 1,55
+ // Agachamento natural: quadril desce 0,32 com coxa 1,05/joelho -1,70
  // (conta fecha com os comprimentos da perna: pés ficam no chão) e
  // tronco inclina pouco, cabeça olhando p/ frente. Rolando, encolhe
  // em bola: quadril p/ perto do pivô e tronco/cabeça dobrados p/ frente.
- set('hips',mv*.06*e.animDir+crouch*.18+tuck*.45,sw*.1*mv,cw*.05*mv);
- set('spine',mv*(.05+run*.1)*e.animDir+crouch*.16+tuck*.4+defend*.12,-sw*.09*mv,-cw*.03*mv);
- set('chest',crouch*.08+tuck*.3+defend*.1,-sw*.07*mv,0);
- set('upperChest',tuck*.15,0,0);
- set('neck',-crouch*.04+tuck*.2+defend*.16,sw*.04*mv,0);
- set('head',Math.sin(now*.0022)*.03-crouch*.02+tuck*.25+defend*.22-(air?.07:0),-sw*.06*mv,0);
- // Pernas: T-pose normalizada, passo p/ frente é rotation.x negativo;
- // joelho dobra p/ trás com rotation.x positivo.
- set('leftUpperLeg',-sw*stride-crouch*.92-(air?.65:0)-tuck*1.5-defend*.1,0,-.04-crouch*.1-defend*.1);
- set('rightUpperLeg',sw*stride-crouch*.92-(air?.3:0)-tuck*1.5+defend*.1,0,.04+crouch*.1+defend*.1);
- set('leftLowerLeg',Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.55+(air?.95:0)+tuck*2.05+defend*.16,0,0);
- set('rightLowerLeg',Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.55+(air?.55:0)+tuck*2.05+defend*.16,0,0);
- set('leftFoot',sw*.35*mv-crouch*.63-(air?.45:0)-tuck*.7,0,0);
- set('rightFoot',-sw*.35*mv-crouch*.63-(air?.25:0)-tuck*.7,0,0);
+ // Frente do modelo é +Z: inclinar tronco/cabeça p/ frente é
+ // rotation.x NEGATIVO nos ossos normalizados deste VRM0.
+ set('hips',-(mv*.06*e.animDir+crouch*.18+tuck*.45),sw*.1*mv,cw*.05*mv);
+ set('spine',-(mv*(.05+run*.1)*e.animDir+crouch*.16+tuck*.4+defend*.12),-sw*.09*mv,-cw*.03*mv);
+ set('chest',-(crouch*.08+tuck*.3+defend*.1),-sw*.07*mv,0);
+ set('upperChest',-tuck*.15,0,0);
+ set('neck',-(-crouch*.04+tuck*.2+defend*.16),sw*.04*mv,0);
+ set('head',-(Math.sin(now*.0022)*.03-crouch*.02+tuck*.25+defend*.22-(air?.07:0)),-sw*.06*mv,0);
+ // Pernas (medido no .vrm, frente +Z): coxa p/ frente é rotation.x
+ // POSITIVO; joelho dobra a canela p/ trás com rotation.x NEGATIVO.
+ // Agachada: quadril -0,32 + coxa 1,05 + joelho -1,70 + tornozelo
+ // 0,65 põe joelhos à frente (z +0,33) e pés/toes no chão.
+ set('leftUpperLeg',sw*stride+crouch*1.05+(air?.65:0)+tuck*1.5+defend*.1,0,-.04-crouch*.1-defend*.1);
+ set('rightUpperLeg',-sw*stride+crouch*1.05+(air?.3:0)+tuck*1.5-defend*.1,0,.04+crouch*.1+defend*.1);
+ set('leftLowerLeg',-(Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.7+(air?.95:0)+tuck*2.05+defend*.16),0,0);
+ set('rightLowerLeg',-(Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.7+(air?.55:0)+tuck*2.05+defend*.16),0,0);
+ set('leftFoot',-sw*.35*mv+crouch*.65+(air?.45:0)+tuck*.7,0,0);
+ set('rightFoot',sw*.35*mv+crouch*.65+(air?.25:0)+tuck*.7,0,0);
  // Braços: abaixar do T-pose é z positivo à esquerda, negativo à direita;
- // cotovelo p/ frente é y positivo à esquerda, negativo à direita.
- let lDown=1.18-sw*(.28+run*.2)*mv,lFwd=.18+sw*(.35+run*.25)*mv,lElbow=.42+Math.max(0,sw)*.45*mv;
- let rDown=1.18+sw*(.2+run*.14)*mv,rFwd=.42-sw*(.25+run*.18)*mv,rElbow=.62+Math.max(0,-sw)*.3*mv;
+ // mão p/ frente é y negativo à esquerda, positivo à direita (medido).
+ let lDown=1.18-sw*(.28+run*.2)*mv,lFwd=.18-sw*(.35+run*.25)*mv,lElbow=.42+Math.max(0,-sw)*.45*mv;
+ // Braço direito carrega o cajado: balança na mesma fase da passada
+ // (mão p/ frente quando sw>0, oposta à perna direita), mais amplo correndo, p/ o cajado
+ // acompanhar o corpo em vez de ficar reto e parado.
+ let rDown=1.12+sw*(.3+run*.2)*mv,rFwd=.48+sw*(.42+run*.3)*mv,rElbow=.58+Math.max(0,sw)*(.38+run*.22)*mv;
  let lSide=0,rSide=0;
  if(air){lDown=rDown=.55;lFwd=rFwd=.75;lElbow=rElbow=.35}                 // pulo: braços abertos
  if(crouch>.4){lFwd=.85;rFwd=1.0;lElbow=.95;rElbow=.72;lDown=rDown=.95}    // agachada: cajado à frente
- if(tuck){lFwd=rFwd=1.65;lElbow=rElbow=2.1;lDown=rDown=1.35}              // rolando: encolhe
+ if(tuck){lFwd=rFwd=1.35;lElbow=rElbow=2.1;lDown=rDown=1.35}              // rolando: encolhe
  if(defend){lFwd=1.2;rFwd=.25;lElbow=1.9;rElbow=.25;lDown=.45;rDown=1.35} // casulo: cajado vertical
  if(e.hurtT>0){lDown-=.45;rDown-=.45;lFwd-=.35;rFwd+=.3}                  // dano: tranco
  if(e.dead){lDown=rDown=.35;lFwd=rFwd=-.35;lElbow=rElbow=.18}              // morte: braços caem
  if(castK>0&&!defend){const p=castP,env=castK;
-  if(e.castIdx===0){rFwd=(p<.6?2.65:2.65-(p-.6)*5.2)*env;rDown=.25;lFwd=.95*env;lDown=.45;lElbow=.55;rElbow=.22} // Punho
+  if(e.castIdx===0){const up=p<.6?p/.6:1-(p-.6)/.4;rFwd=(.75+up*.15)*env;rDown=.95-up*1.8;lFwd=.95*env;lDown=.45;lElbow=.55;rElbow=.22} // Punho
   else if(e.castIdx===1){lFwd=rFwd=-.75*env;lDown=rDown=.3;lElbow=rElbow=.14;
-   set('spine',.34*env,0,0);set('chest',.18*env,0,0)}                     // Terremoto
+   set('spine',-.34*env,0,0);set('chest',-.18*env,0,0)}                     // Terremoto
   else if(e.castIdx===2){rFwd=.95*env;rElbow=.12;lFwd=1.2*env;lElbow=1.95*env;
-   set('head',.42*env,0,0);set('spine',.2*env,0,0)}                       // Cura
-  else if(e.castIdx===3){rFwd=(p<.4?-1.15:2.25)*env;rDown=.4;lFwd=1.25*env;lDown=.45;rElbow=.3} // Lança
+   set('head',-.42*env,0,0);set('spine',-.2*env,0,0)}                       // Cura
+  else if(e.castIdx===3){rFwd=(p<.4?-1.15:1.35)*env;rDown=p<.4?-.25:.4;lFwd=1.25*env;lDown=.45;rElbow=.3} // Lança
   else if(e.castIdx===4){ // Martelo: puxa de trás, por cima da cabeça, esmaga
    const seg=(a,b,u)=>a+(b-a)*Math.min(1,Math.max(0,u));
-   lFwd=rFwd=p<.3?seg(-.9,-1.45,p/.3):p<.65?seg(-1.45,2.95,(p-.3)/.35):seg(2.95,.65,(p-.65)/.35);
-   lDown=rDown=.32;lElbow=rElbow=p<.65?.62:.16;
-   set('spine',(p<.3?-.24:p<.65?-.13:.42)*env,0,0);
-   set('head',(p<.65?-.24:.3)*env,0,0)}
+   lFwd=rFwd=p<.3?seg(-.9,-1.15,p/.3):p<.65?seg(-1.15,.55,(p-.3)/.35):seg(.55,1.3,(p-.65)/.35);
+   lDown=rDown=p<.3?seg(.55,-.35,p/.3):p<.65?seg(-.35,-1.05,(p-.3)/.35):seg(-1.05,.85,(p-.65)/.35);
+   lElbow=rElbow=p<.65?.62:.16;
+   set('spine',-(p<.3?-.24:p<.65?-.13:.42)*env,0,0);
+   set('head',-(p<.65?-.24:.3)*env,0,0)}
  }
- set('leftUpperArm',0,lFwd,lDown);
- set('rightUpperArm',0,-rFwd,-rDown);
- set('leftLowerArm',0,lElbow,0);
- set('rightLowerArm',0,-rElbow,0);
- set('leftHand',0,.12,0);set('rightHand',0,-.18,0);
+ // Mão p/ frente: y negativo à esquerda, positivo à direita.
+ set('leftUpperArm',0,-lFwd,lDown);
+ set('rightUpperArm',0,rFwd,-rDown);
+ set('leftLowerArm',0,-lElbow,0);
+ set('rightLowerArm',0,rElbow,0);
+ set('leftHand',0,-.12,0);set('rightHand',0,.18,0);
  set('leftShoulder',0,0,.08);set('rightShoulder',0,0,-.08);
+ // Dedos: flexão é rotation.z positivo à esquerda e negativo à direita
+ // (palma p/ baixo no T-pose; medido no VRM). Direita fecha em garra
+ // ao redor do cabo do cajado; esquerda fica natural, levemente fechada.
+ const curlFingers=(side,amount,thumbAmount)=>{
+  const s=side==='left'?1:-1;
+  [['Index',.9],['Middle',1],['Ring',1.06],['Little',1.16]].forEach(([f,v])=>{
+   set(side+f+'Proximal',0,0,s*1.14*amount*v);
+   set(side+f+'Intermediate',0,0,s*1.3*amount*v);
+   set(side+f+'Distal',0,0,s*.84*amount*v);
+  });
+  // Polegar em oposição: y traz p/ palma e z dobra sobre o cabo/dedos.
+  set(side+'ThumbMetacarpal',0,s*.3*thumbAmount,s*.36*thumbAmount);
+  set(side+'ThumbProximal',0,s*.42*thumbAmount,s*.56*thumbAmount);
+  set(side+'ThumbDistal',0,s*.3*thumbAmount,s*.4*thumbAmount);
+ };
+ curlFingers('right',e.dead?.82:1,1);
+ curlFingers('left',e.dead?.18:(castK>0?.26:.36),e.dead?.25:.58);
  // Pedras acompanham; conjurando, giram rápido e sobem.
  R.rocks.rotation.y+=dt*(castK>0?4.6:.95);
  R.rocks.scale.setScalar(1-tuck*.45);R.rocks.position.y=tuck*.45; // pedras recolhem p/ perto do pivô rolando
@@ -669,17 +706,45 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
   if(R.vrm.expressionManager)R.vrm.expressionManager.setValue('blink',blink);
  }catch(_){}
  R.vrm.update(dt);
- // Cajado acompanha a mão direita, mas continua vertical/inclinado pelo
- // gesto em vez de girar junto com o osso da mão.
+ // Cajado preso à mão direita fechada (posição = palma) e inclinando
+ // com o movimento: balança p/ frente/trás na fase do braço direito
+ // (topo p/ frente quando a mão avança, sw<0), balança de lado com o
+ // passo, atrasa no pulo, aponta p/ frente agachada e recolhe rolando.
+ // Não gira junto com o osso da mão (entortava), mas nunca fica reto
+ // e parado enquanto ela se move.
  if(R.rightHand&&R.body){
   R.body.updateWorldMatrix(true,true);
+  // Cabo no centro da pegada: média das bases e pontas dos dedos
+  // direitos dobrados (palma), não no pulso — senão a mão fechada
+  // fica ao lado do cajado em vez de segurá-lo.
   const handPos=new THREE.Vector3();
-  R.rightHand.getWorldPosition(handPos);
+  if(R.gripPoints&&R.gripPoints.length){
+   const p=new THREE.Vector3();
+   R.gripPoints.forEach(node=>handPos.add(node.getWorldPosition(p)));
+   handPos.multiplyScalar(1/R.gripPoints.length);
+  }else R.rightHand.getWorldPosition(handPos);
   R.body.worldToLocal(handPos);
   R.staff.position.copy(handPos);
-  R.staff.rotation.set(
-   defend?-.08:(e.castIdx===4&&e.castT>0?(castP<.65?-.75:.85):-.18-castK*.35),
-   0,.1-castK*.22+(defend?-.1:0));
+  const gait=mv*(1-crouch)*(1-tuck);
+  let staffX=-.14-sw*(.34+run*.24)*gait       // balanço da passada/corrida
+   +Math.sin(now*.0022)*.03                    // respiração parada
+   +crouch*.38                                 // agachada: cajado à frente
+   +tuck*.85                                   // rolando: recolhido diagonal
+   -(air?.42:0);                               // pulo: cajado atrasa p/ trás
+  let staffZ=.12+cw*(.14+run*.1)*gait          // balanço lateral do passo
+   +crouch*.08+tuck*.45+(air?.22:0);
+  if(defend){staffX=-.06;staffZ=.02}           // casulo: vertical plantado
+  else if(castK>0){const p=castP,env=castK;    // gesto de cada magia
+   if(e.castIdx===0)staffX+=((p<.6?-.85:1.05)*env);        // Punho: ergue e crava
+   else if(e.castIdx===1)staffX+=(1.15*env);               // Terremoto: bate p/ baixo
+   else if(e.castIdx===2){staffX*=(1-env);staffZ*=(1-env)} // Cura: fincado vertical
+   else if(e.castIdx===3)staffX+=((p<.4?-.95:1.35)*env);   // Lança: arma e arremessa
+   else if(e.castIdx===4)staffX=(p<.65?-.85:.95)*env+staffX*(1-env); // Martelo
+   staffZ+=castK*.18;
+  }
+  if(e.hurtT>0){staffX-=.3;staffZ+=.25}        // tranco do dano
+  if(e.dead){staffX=.9;staffZ=.55}             // cai junto com ela
+  R.staff.rotation.set(staffX,0,staffZ);
  }
 }
 preloadObaluaiyeVrm();
@@ -1393,8 +1458,10 @@ function animateObaluaiye(e,R,now,dt,castP,castK,air,speed){
  R.armR.sh.rotation.set(rx,0,rz);R.armR.el.rotation.x=re;
  if(R.armL.wrist)R.armL.wrist.rotation.x=lw;
  if(R.armR.wrist)R.armR.wrist.rotation.x=rw;
- R.staff.rotation.z=.14-castK*.28+(defend?-.14:0);
- R.staff.rotation.x=defend?-.35:(e.castIdx===4&&e.castT>0?(castP<.65?-1.1:1.2):0);
+ // Cajado balança com a passada/corrida e atrasa no pulo (reserva).
+ R.staff.rotation.z=.14+cw*(.13+run*.09)*mv-castK*.28+(defend?-.14:0)+(air?.2:0);
+ R.staff.rotation.x=defend?-.35:(e.castIdx===4&&e.castT>0?(castP<.65?-1.1:1.2)
+  :-sw*(.3+run*.2)*mv-(air?.4:0)+crouch*.3);
 }
 
 function loop(now){
