@@ -30,20 +30,32 @@ h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
 #joyBase{position:fixed;width:124px;height:124px;border:3px solid #fff6;border-radius:50%;background:#0005;pointer-events:none;display:none;z-index:11;transform:translate(-50%,-50%)}
 #joyStick{position:fixed;width:54px;height:54px;border-radius:50%;background:#fffb;pointer-events:none;display:none;z-index:12;transform:translate(-50%,-50%)}
 #hint{position:absolute;left:12px;bottom:150px;font-size:12px;background:#0008;padding:6px 9px;border-radius:10px}
+.modeRow{display:flex;gap:10px;margin:14px 0 4px;flex-wrap:wrap;justify-content:center}
+.modeBtn{border:3px solid #fff7;background:#111c;color:#fff;border-radius:99px;padding:10px 18px;font-weight:900;cursor:pointer;font-size:15px}
+.modeBtn.sel{border-color:#ffdf4d;background:#5a4300;box-shadow:0 0 14px #ffdf4d}
+#fx{position:absolute;top:64px;left:50%;transform:translateX(-50%);background:#000c;border:2px solid #ffdf4d;color:#fff;padding:8px 16px;border-radius:14px;font-weight:800;font-size:clamp(13px,2.6vw,19px);text-align:center;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none}
+#roll{touch-action:none;position:absolute;right:196px;bottom:14px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#231a4dcc;color:#fff;font-weight:900;pointer-events:auto;font-size:12px}
+#crouch{touch-action:none;position:absolute;right:196px;bottom:88px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#123c;color:#fff;font-weight:900;pointer-events:auto;font-size:11px}
+#crouch.on{background:#ffcf3f;color:#000}
+#swap{position:absolute;left:12px;top:96px;display:none;gap:6px;pointer-events:auto}
+#swap button{border:2px solid #fff8;background:#111c;color:#fff;border-radius:99px;padding:7px 11px;font-weight:800;cursor:pointer}
 #end{display:none}
 #blind{position:fixed;inset:0;background:radial-gradient(circle,#ddaa55cc,#8a6420ee);z-index:9;pointer-events:none;opacity:0;transition:opacity .2s}
 button.big{background:#ffcf3f;border:0;padding:14px 28px;border-radius:99px;font-weight:900;font-size:18px;cursor:pointer}
 </style></head><body>
 <div id="game"></div>
-<div id="select" class="panel"><h1>🧙 Arena dos Magos</h1><div class="sub">Escolha seu mago. O computador escolhe outro. Melhor de 3 rounds!<br>📱 No celular, vire a tela na horizontal.</div><div class="cards" id="cards"></div></div>
+<div id="select" class="panel"><h1>🧙 Arena dos Magos</h1><div class="sub">Escolha o modo e depois seu mago.<br>📱 No celular, vire a tela na horizontal.</div>
+<div class="modeRow"><button class="modeBtn sel" id="modeFight">⚔️ Luta normal (melhor de 3)</button><button class="modeBtn" id="modeTrain">🎯 Treino: boneco imóvel</button></div>
+<div class="sub" id="modeDesc">O computador escolhe outro mago e luta contra você.</div><div class="cards" id="cards"></div></div>
 <div id="blind"></div>
 <div id="hud">
  <div class="barwrap" id="playerBars"><div class="name" id="pName"></div><div class="bar"><div class="fill hp" id="pHp"></div></div><div class="bar"><div class="fill mana" id="pMana"></div></div></div>
  <div class="barwrap" id="npcBars"><div class="name" id="nName"></div><div class="bar"><div class="fill hp" id="nHp"></div></div><div class="bar"><div class="fill mana" id="nMana"></div></div></div>
  <div id="score">0 × 0</div><div id="cross">＋</div><div id="msg"></div>
- <div id="hint">WASD mover • arrastar lado direito = câmera • 1-5 magia • ESPAÇO disparar</div>
+ <div id="fx"></div><div id="swap"></div>
+ <div id="hint">WASD mover • arrastar lado direito = câmera • 1-5 magia • ESPAÇO disparar • Shift rolar • C agachar</div>
  <div id="joyBase"></div><div id="joyStick"></div>
- <div id="abilities"></div><button id="jump" data-act="jump">PULAR</button><button id="fire" data-act="fire">DISPARAR</button>
+ <div id="abilities"></div><button id="crouch" data-act="crouch">AGACHAR</button><button id="roll" data-act="roll">ROLAR</button><button id="jump" data-act="jump">PULAR</button><button id="fire" data-act="fire">DISPARAR</button>
 </div>
 <div id="end" class="panel"><h1 id="endTitle"></h1><p id="endText"></p><button class="big" onclick="location.reload()">↻ Revanche</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -53,9 +65,12 @@ const MAGES=[
 {name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
 {name:'Nefer',icon:'☀️',color:0xffcc33,skin:0xa86632,desc:'Maga do Egito<br>Sol, areia e escaravelhos',abs:[['👁️','Hórus',0xffdd55,12],['🏜️','Areia',0xddaa55,10],['🪲','Escaravelho',0x33cc99,12],['☀️','Raio de Rá',0xffff66,17],['🌑','Anúbis',0x8844ff,30]]},
 {name:'Yara',icon:'🐆',color:0x22aa55,skin:0x8a5527,desc:'Xamã amazônica<br>Mata, onça e névoa',abs:[['🏹','Cipó',0x66dd44,12],['🐆','Onça',0xffaa22,15],['🌫️','Névoa',0xaaddcc,8],['🌧️','Chuva',0x44bbff,9],['🌳','Floresta',0x228833,30]]}];
-let scene,camera,renderer,player,npc,projectiles=[],pillars=[],particles=[],runes=[],shake=0,keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
+let training=false,scene,camera,renderer,player,npc,projectiles=[],pillars=[],particles=[],runes=[],shake=0,keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
 const $=id=>document.getElementById(id);
 MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
+$('modeFight').onclick=()=>setMode(false);$('modeTrain').onclick=()=>setMode(true);
+function setMode(t){training=t;$('modeFight').classList.toggle('sel',!t);$('modeTrain').classList.toggle('sel',t);
+ $('modeDesc').textContent=t?'Boneco imóvel que não ataca nem desvia. Teste cada magia e veja o efeito escrito na tela.':'O computador escolhe outro mago e luta contra você.'}
 function makeMage(m){
  let g=new THREE.Group();let body=new THREE.Group();g.add(body);
  let robeMat=new THREE.MeshLambertMaterial({color:m.color});
@@ -93,12 +108,16 @@ function init3D(){
  for(let i=0;i<24;i++){let a=i/24*Math.PI*2;let t=new THREE.Mesh(new THREE.ConeGeometry(1.2,4,7),new THREE.MeshLambertMaterial({color:0x227744}));t.position.set(Math.cos(a)*25,2,Math.sin(a)*25);scene.add(t)}
  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 }
-function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1,bindT:0,slowT:0,blindT:0,invisT:0,poisonT:0,markT:0,spinT:0,spinA:0,castT:0,hurtT:0,dead:false,deadT:0,walk:0,moveAmt:0,push:{x:0,z:0},prevX:x,prevZ:z,squash:0}}
+function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1,bindT:0,slowT:0,blindT:0,invisT:0,poisonT:0,markT:0,spinT:0,spinA:0,castT:0,hurtT:0,dead:false,deadT:0,walk:0,moveAmt:0,push:{x:0,z:0},prevX:x,prevZ:z,squash:0,rollT:0,rollCd:0,rollDir:{x:0,z:0},crouch:false,crouchK:0,invulnT:0}}
 function start(i){
  init3D();let j;do{j=Math.floor(Math.random()*4)}while(j===i);
  player=entity(MAGES[i],0,10);npc=entity(MAGES[j],0,-10);
- $('pName').textContent=MAGES[i].icon+' '+MAGES[i].name;$('nName').textContent=MAGES[j].icon+' '+MAGES[j].name+' (NPC)';
- $('select').style.display='none';$('hud').style.display='block';buildAbilities();playing=true;showMsg('ROUND 1 — LUTEM!');requestAnimationFrame(loop);
+ $('pName').textContent=MAGES[i].icon+' '+MAGES[i].name;
+ $('nName').textContent=training?'🎯 Boneco de treino ('+MAGES[j].name+')':MAGES[j].icon+' '+MAGES[j].name+' (NPC)';
+ $('select').style.display='none';$('hud').style.display='block';buildAbilities();buildSwap();playing=true;
+ showMsg(training?'🎯 TREINO — teste as magias no boneco!':'ROUND 1 — LUTEM!');
+ if(training)showFx('Boneco imóvel: ele não ataca nem desvia. Dispare uma magia!');
+ requestAnimationFrame(loop);
 }
 function buildAbilities(){
  $('abilities').innerHTML='';
@@ -106,6 +125,30 @@ function buildAbilities(){
 }
 function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>b.classList.toggle('sel',j===i))}
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
+let fxTimer=null;
+function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
+const FX_TEXT={'Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
+function buildSwap(){
+ const sw=$('swap');sw.innerHTML='';sw.style.display=training?'flex':'none';if(!training)return;
+ MAGES.forEach((m,i)=>{let b=document.createElement('button');b.textContent=m.icon+' '+m.name;b.dataset.act='swap';b.dataset.idx=i;sw.appendChild(b)});
+}
+function swapMage(i){
+ if(!training||!player)return;
+ const pos=player.mesh.position.clone();scene.remove(player.mesh);
+ player=entity(MAGES[i],pos.x,pos.z);selected=0;
+ $('pName').textContent=MAGES[i].icon+' '+MAGES[i].name;buildAbilities();
+ showFx('Você agora é '+MAGES[i].name+'. Teste as 5 magias dele!');
+}
+function doRoll(){
+ if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0)return;
+ let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
+ let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
+ if(!f&&!r)f=1; // sem direção: rola para frente (direção da mira)
+ let m=Math.hypot(f,r);f/=m;r/=m;
+ player.rollDir={x:-Math.sin(yaw)*f+Math.cos(yaw)*r,z:-Math.cos(yaw)*f-Math.sin(yaw)*r};
+ player.rollT=.42;player.rollCd=.9;player.invulnT=.45;player.crouch=false;
+ spawnParticles(player.mesh.position.clone().setY(.3),0xffffff,10,2,.4,.11,2);
+}
 // ===== Partículas reutilizáveis (pool limitado p/ mobile) =====
 function spawnParticles(pos,color,n,speed,life,size,up){
  for(let i=0;i<n;i++){
@@ -149,6 +192,7 @@ function cast(caster,target,idx,dir){
  caster.mana-=cost;caster.cds[idx]=cd;caster.castT=.45;
  caster.mesh.userData.orb.material.color.setHex(a[2]);
  let name=a[1];
+ if(caster===player&&training)showFx(a[0]+' '+name+': '+(FX_TEXT[name]||'magia lançada'));
  // Habilidades próprias (sem projétil)
  if(name==='Círculo'){caster.shield=4;spawnParticles(caster.mesh.position.clone().setY(1.4),a[2],20,2.5,.7,.13,3);return true}
  if(name==='Névoa'){caster.invisT=3.5;spawnParticles(caster.mesh.position.clone().setY(1.2),a[2],24,2,1,.18,2);return true}
@@ -213,6 +257,9 @@ addEventListener('pointerdown',e=>{
   const p={role:'btn',act,timer:null};
   pointers.set(e.pointerId,p);
   if(act==='ab')selectAb(+btn.dataset.idx);
+  else if(act==='swap')swapMage(+btn.dataset.idx);
+  else if(act==='roll')doRoll();
+  else if(act==='crouch'){player.crouch=true;btn.classList.add('on');p.crouchBtn=btn}
   else if(act==='jump')jump(player);
   else if(act==='fire'){fire();p.timer=setInterval(()=>{if(playing)fire()},280)}
   return;
@@ -247,24 +294,29 @@ function pointerEnd(e){
  const p=pointers.get(e.pointerId);if(!p)return; // só encerra o próprio dedo
  pointers.delete(e.pointerId);
  if(p.role==='joy')hideJoy();
+ if(p.crouchBtn){player.crouch=false;p.crouchBtn.classList.remove('on')}
  if(p.timer)clearInterval(p.timer);
 }
 addEventListener('pointerup',pointerEnd);
 addEventListener('pointercancel',pointerEnd);
 addEventListener('contextmenu',e=>{if(player&&$('hud').style.display==='block')e.preventDefault()});
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key>='1'&&e.key<='5')selectAb(+e.key-1);if(e.code==='Space'){e.preventDefault();fire()}if(e.key.toLowerCase()==='q'&&player)jump(player)});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key>='1'&&e.key<='5')selectAb(+e.key-1);if(e.code==='Space'){e.preventDefault();fire()}if(e.key.toLowerCase()==='q'&&player)jump(player);
+ if((e.key==='Shift')&&player&&!e.repeat)doRoll();
+ if((e.key.toLowerCase()==='c'||e.key==='Control')&&player){player.crouch=true;$('crouch').classList.add('on')}});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;
+ if((e.key.toLowerCase()==='c'||e.key==='Control')&&player&&!keys.c){player.crouch=false;$('crouch').classList.remove('on')}});
 function clampArena(e){
  let p=e.mesh.position;let d=Math.hypot(p.x,p.z);if(d>16.5){p.x*=16.5/d;p.z*=16.5/d}
  pillars.forEach(pil=>{let dx=p.x-pil.x,dz=p.z-pil.z,dd=Math.hypot(dx,dz);if(dd<pil.r+.6&&dd>0){p.x=pil.x+dx/dd*(pil.r+.6);p.z=pil.z+dz/dd*(pil.r+.6)}});
 }
 function damage(e,amt,src){
- if(e.dead)return;
+ if(e.dead||e.invulnT>0)return;
  if(e.shield>0)amt*=.25;
  if(e.markT>0){amt*=1.35;e.markT=0}
  e.hp=Math.max(0,e.hp-amt);e.hurtT=.28;
  spawnParticles(e.mesh.position.clone().setY(1.5),0xff5544,14,4,.55,.13,4);
  if(e===player)shake=Math.max(shake,.22);else shake=Math.max(shake,.1);
+ if(training&&e===npc){if(e.hp<=0){e.hp=100;showFx('Boneco caiu e voltou com vida cheia. Continue testando!')}return}
  if(e.hp<=0){e.dead=true;spawnParticles(e.mesh.position.clone().setY(1.2),0xffffff,36,5,1,.16,5);endRound(e===npc)}
 }
 function applyHit(p){
@@ -297,14 +349,14 @@ function endRound(playerWon){
  setTimeout(()=>{resetRound();playing=true;showMsg('ROUND '+round+' — LUTEM!')},1800);
 }
 function resetRound(){
- [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=0;e.mesh.scale.set(1,1,1)});
+ [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.rollT=e.rollCd=e.invulnT=0;e.crouch=false;e.crouchK=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=0;e.mesh.scale.set(1,1,1)});
  player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.08;
  projectiles.forEach(p=>scene.remove(p.mesh));projectiles=[];
 }
 function updateHud(){
  $('pHp').style.width=player.hp+'%';$('nHp').style.width=npc.hp+'%';
  $('pMana').style.width=player.mana+'%';$('nMana').style.width=npc.mana+'%';
- $('score').textContent=`${wins[0]} × ${wins[1]}  •  Round ${round}`;
+ $('score').textContent=training?'🎯 TREINO':`${wins[0]} × ${wins[1]}  •  Round ${round}`;
  player.cds.forEach((c,i)=>{let b=$('ab'+i);if(b)b.classList.toggle('cd',c>0)});
 }
 function loop(now){
@@ -313,14 +365,18 @@ function loop(now){
   // player movement relative to camera
   let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
   let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
-  if(playing&&(f||r)&&player.bindT<=0){
-   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt*(player.slowT>0?.45:1)*(player.spinT>0?.35:1);
+  if(playing&&player.rollT>0){player.mesh.position.x+=player.rollDir.x*15*dt;player.mesh.position.z+=player.rollDir.z*15*dt}
+  else if(playing&&(f||r)&&player.bindT<=0){
+   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt*(player.slowT>0?.45:1)*(player.spinT>0?.35:1)*(player.crouch?.45:1);
    player.mesh.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;
    player.mesh.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;
   }
   player.mesh.rotation.y=yaw+Math.PI;
   // NPC AI
-  if(playing){
+  if(training&&playing){npc.hp=Math.min(100,npc.hp+6*dt);npc.mesh.rotation.y=Math.atan2(player.mesh.position.x-npc.mesh.position.x,player.mesh.position.z-npc.mesh.position.z);
+   // boneco volta sozinho pro lugar depois de ser empurrado/puxado
+   if(Math.hypot(npc.push.x,npc.push.z)<.6&&npc.bindT<=0){npc.mesh.position.x+=(0-npc.mesh.position.x)*Math.min(1,dt*1.2);npc.mesh.position.z+=(-10-npc.mesh.position.z)*Math.min(1,dt*1.2)}}
+  if(playing&&!training){
    npc.aiT-=dt;let toP=player.mesh.position.clone().sub(npc.mesh.position);let dist=Math.hypot(toP.x,toP.z);toP.normalize();
    if(npc.aiT<=0){npc.aiT=.7+Math.random();npc.strafe=Math.random()<.5?-1:1;
      if(Math.random()<.75&&npc.bindT<=0&&player.invisT<=0){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);cast(npc,player,idx,toP.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?.9:.12),0,(Math.random()-.5)*(npc.blindT>0?.9:.12))).normalize())}
@@ -337,7 +393,8 @@ function loop(now){
    e.push.x*=Math.pow(.02,dt);e.push.z*=Math.pow(.02,dt);
    clampArena(e);e.mana=Math.min(100,e.mana+11*dt);e.shield=Math.max(0,e.shield-dt);
    e.cds=e.cds.map(c=>Math.max(0,c-dt));
-   ['bindT','slowT','blindT','invisT','markT','castT','hurtT'].forEach(k=>e[k]=Math.max(0,e[k]-dt));
+   ['bindT','slowT','blindT','invisT','markT','castT','hurtT','rollT','rollCd','invulnT'].forEach(k=>e[k]=Math.max(0,e[k]-dt));
+   e.crouchK+=((e.crouch&&e.mesh.position.y===0?1:0)-e.crouchK)*Math.min(1,dt*10);
    if(e.spinT>0){e.spinT-=dt;e.spinA+=dt*14}else e.spinA*=Math.pow(.001,dt);
    if(e.poisonT>0){e.poisonT-=dt;e.hp=Math.max(1,e.hp-2.2*dt);
     if(Math.random()<dt*8)spawnParticles(e.mesh.position.clone().setY(1.2),0x66dd44,2,1,.6,.11,2)}
@@ -354,11 +411,11 @@ function loop(now){
    e.squash*=Math.pow(.0005,dt);
    let air=e.mesh.position.y>0.05;
    let bob=e.moveAmt*Math.abs(Math.sin(e.walk))*.14+Math.sin(now*.0022)*.025; // andar + respiração
-   body.position.y=bob;
+   body.position.y=bob-e.crouchK*.45+(e.rollT>0?.25:0);
    body.rotation.z=Math.sin(e.walk)*.09*e.moveAmt+(e.hurtT>0?Math.sin(now*.09)*.14:0); // balanço + tranco
-   body.rotation.x=e.moveAmt*.13+(air?-.18:0)+(e.hurtT>0?-.22:0); // inclina andando/no ar/dano
+   body.rotation.x=e.moveAmt*.13+(air?-.18:0)+(e.hurtT>0?-.22:0)+e.crouchK*.55+(e.rollT>0?(0.42-e.rollT)/0.42*Math.PI*2:0); // inclina/agacha/rola
    body.rotation.y=e.spinA;
-   let sy=1-e.squash*.35+(air?.12:0),sxz=1+e.squash*.25;
+   let sy=(1-e.squash*.35+(air?.12:0))*(1-e.crouchK*.38),sxz=1+e.squash*.25+e.crouchK*.12;
    body.scale.set(sxz,sy,sxz); // agacha no pulo/pouso, estica no ar
    // braço/cajado: levanta ao conjurar, balança andando
    let castK=e.castT>0?Math.sin((0.45-e.castT)/0.45*Math.PI):0;
