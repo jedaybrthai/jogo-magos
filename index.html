@@ -302,7 +302,7 @@ function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
 let fxTimer=null;
 function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
-const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — posicione-se na distância certa','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
+const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — gire a mira durante o balanço para acompanhar o alvo; o ponto final é a direção ao atingir o chão','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
 function doRoll(){
  if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0)return;
  cancelHeal(player,'rolou');
@@ -363,7 +363,7 @@ function groundRing(pos,color,r,life){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.07,6,44),
   new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));
  ring.rotation.x=Math.PI/2;ring.position.y=.07;grp.add(ring);
- grp.position.set(pos.x,0,pos.z);addEffect('ring',grp,life||.8,{r});
+ grp.position.set(pos.x,0,pos.z);addEffect('ring',grp,life||.8,{r});return grp;
 }
 function spawnColumn(caster,target,point){
  const grp=new THREE.Group();
@@ -383,8 +383,10 @@ function spawnColumn(caster,target,point){
 }
 // Suprema corpo a corpo: ela puxa o martelo de terra de trás dela com o
 // gesto do cajado; o martelo passa por cima da cabeça e esmaga SEMPRE a
-// distância fixa à frente (HAMMER_DIST), na direção da mira. Não cai do céu
-// nem aparece em qualquer lugar: acertar exige se posicionar na distância.
+// distância fixa à frente (HAMMER_DIST). Durante o balanço ela pode andar
+// e girar a mira: a direção do golpe acompanha a visão em tempo real e o
+// ponto final é definido pela direção no instante do impacto. Se o alvo
+// se mover e ela não acompanhar girando, erra.
 const HAMMER_DIST=4.5,HAMMER_RADIUS=2.8,HAMMER_IMPACT_T=1.05;
 function spawnHammer(caster,target,dir){
  const d=(dir?dir.clone():new THREE.Vector3(0,0,-1));d.y=0;
@@ -406,8 +408,8 @@ function spawnHammer(caster,target,dir){
   new THREE.MeshLambertMaterial({color:0x6b4423}));
  grp.add(handle);
  hammer.position.set(0,.8,-2.4);hammer.scale.setScalar(.55);
- addEffect('hammer',grp,1.9,{target,owner:caster,hammer,handle,dir:d,origin,impact});
- groundRing(impact,0xffcf3f,HAMMER_RADIUS,HAMMER_IMPACT_T+.1);
+ const ring=groundRing(impact,0xffcf3f,HAMMER_RADIUS,HAMMER_IMPACT_T+.1);
+ addEffect('hammer',grp,1.9,{target,owner:caster,hammer,handle,ring,dir:d,origin,impact});
  spawnParticles(origin.clone().addScaledVector(d,-2.2).setY(.3),0xb9823e,26,3,.8,.17,4);
 }
 function spawnCracks(pos){
@@ -454,6 +456,25 @@ function updateEffects(dt){
    if(fx.t>.55)fadeGroup(fx.grp,1-(fx.t-.55)/.4)}
   if(fx.kind==='cracks'){fadeGroup(fx.grp,Math.max(0,1-k))}
   if(fx.kind==='hammer'){
+   // Acompanhar com a mira durante o balanço: até o impacto, a origem segue
+   // a conjuradora (ela pode se mover) e a direção gira junto com a visão.
+   // Jogador: direção = frente da câmera (yaw), giro rápido p/ acompanhar.
+   // NPC: gira só um pouco (taxa limitada) em direção ao alvo.
+   if(!fx.done&&fx.t<HAMMER_IMPACT_T){
+    let want;
+    if(fx.owner===player)want=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    else{want=fx.target.mesh.position.clone().sub(fx.owner.mesh.position);want.y=0;
+     if(want.lengthSq()<.001)want=fx.dir.clone();want.normalize()}
+    const curA=Math.atan2(fx.dir.x,fx.dir.z),wantA=Math.atan2(want.x,want.z);
+    let da=wantA-curA;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
+    const maxTurn=(fx.owner===player?7:2.2)*dt;
+    const na=curA+Math.max(-maxTurn,Math.min(maxTurn,da));
+    fx.dir.set(Math.sin(na),0,Math.cos(na));
+    fx.origin.copy(fx.owner.mesh.position);fx.origin.y=0;
+    fx.impact.copy(fx.origin).addScaledVector(fx.dir,HAMMER_DIST);
+    fx.grp.position.copy(fx.origin);fx.grp.rotation.y=na;
+    if(fx.ring)fx.ring.position.set(fx.impact.x,0,fx.impact.z);
+   }
    const h=fx.hammer,lerp=(a,b,u)=>a+(b-a)*u,ease=u=>u*u*(3-2*u);
    let z,y,sc=1;
    if(fx.t<.35){const u=ease(fx.t/.35);           // surge da terra atrás dela
