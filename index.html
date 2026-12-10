@@ -81,7 +81,7 @@ function setMode(t){training=t;$('modeFight').classList.toggle('sel',!t);$('mode
 // ===== Filha de Obaluaiê: modelo elaborado articulado =====
 // Aproximação jogável da arte aprovada dentro do navegador mobile:
 // corpo proporcional com articulações, rosto anime simplificado, tranças
-// volumosas com contas/búzios, manto de onça com caimento, corpete com
+// volumosas com contas/búzios, corpete com
 // padrão, camadas de saia/palha, cajado detalhado e pedras flutuantes.
 // Materiais são nomeados e agrupados em userData.skinMaterials para que
 // skins futuras troquem cores/texturas sem reconstruir o modelo.
@@ -244,31 +244,6 @@ function makeObaluaiye(m){
    const x=Math.sin(a)*cfg[0],y=cfg[1]-Math.cos(a)*.13+.035,z=Math.cos(a)*cfg[0]*.9+.06;
    if(i%4===2)cowrie(torso,x,y-.025,z,.82,a*.25);else bead(torso,x,y,z,.04,i%3?black:white)}});
 
- // ================= Manto de onça com caimento =================
- const cape=new THREE.Group();cape.position.set(0,.9,-.27);cape.name='cape';torso.add(cape);
- // Dois painéis estreitos presos nos ombros, abertos no meio e nas laterais:
- // de costas aparecem tranças, cintura, saia e pernas (nada de retângulo).
- const capeMeshes=[],capeBases=[];
- [-1,1].forEach(side=>{
-  const capeGeo=new THREE.PlaneGeometry(.44,1.08,5,7);
-  const pp=capeGeo.attributes.position;
-  for(let i=0;i<pp.count;i++){const px=pp.getX(i),py=pp.getY(i),v=(.54-py)/1.08;
-   pp.setX(i,px*(1.08-v*.34));            // afunila para a barra
-   pp.setZ(i,-Math.abs(px)*.55-v*v*.1)}   // bordas curvam para trás
-  capeGeo.computeVertexNormals();
-  capeBases.push(capeGeo.attributes.position.array.slice());
-  const cm=new THREE.Mesh(capeGeo,leo);
-  cm.position.set(.3*side,-.5,-.02);cm.rotation.y=-.34*side;cm.rotation.z=.07*side;
-  cm.name='capeMesh';cape.add(cm);capeMeshes.push(cm);
-  for(let i=0;i<5;i++)cone(cape,.038,.2,straw,.3*side-.16+i*.08,-1.1,-.1,Math.PI,0,(i-2)*.07);
- });
- const capeMesh=capeMeshes[0],capeBase=capeBases[0];
- // gola/ombreiras de onça e palha
- [-1,1].forEach(side=>{
-  sph(torso,.21,leo,.35*side,.86,-.1,.95,.42,.82,'shoulderCape');
-  for(let i=0;i<6;i++){const a=i/5*Math.PI;
-   cone(torso,.03,.2,straw,.35*side+Math.cos(a)*.19*side,.74,Math.sin(a)*.18-.1,
-    Math.PI,0,Math.cos(a)*.3*side)}});
  // broche de leão no peito
  function lionFace(parent,x,y,z,s,ry){
   const q=new THREE.Group();q.position.set(x,y,z);q.rotation.y=ry||0;q.name='lionOrnament';parent.add(q);
@@ -317,7 +292,7 @@ function makeObaluaiye(m){
   return{sh,el,wrist,hand:hd};
  }
  const armL=arm(-1),armR=arm(1);
- armL.sh.rotation.z=-.38;armR.sh.rotation.z=.38; // braços abertos, fora do manto
+ armL.sh.rotation.z=-.38;armR.sh.rotation.z=.38; // braços abertos
 
  // ================= Cajado detalhado na mão direita =================
  const staff=new THREE.Group();staff.position.set(0,-.16,.015);staff.name='staff';armR.wrist.add(staff);
@@ -398,7 +373,7 @@ function makeObaluaiye(m){
  }
  // massa principal para cima e para trás, como na arte
  // tranças das costas: caem visíveis pelas costas/laterais até a cintura,
- // por cima do vão entre os painéis do manto (tiltX>0 joga para trás)
+ // caindo pelas costas (tiltX>0 joga para trás)
  braid(-.3,.6,-.22,11,.2,-.22,0,.092,3);
  braid(-.4,.46,-.16,11,.14,-.32,2,.088,3);
  braid(-.15,.72,-.3,12,.24,-.1,4,.094,3);
@@ -442,7 +417,7 @@ function makeObaluaiye(m){
  g.userData={orb,body,armPivot:armR.sh,hat:head,shieldMesh,mats,skinMaterials:MAT,
   setSkin(palette){if(!palette)return;Object.keys(palette).forEach(k=>{
    if(MAT[k]&&palette[k]!=null)MAT[k].color.set(palette[k])})},
-  rig:{head,torso,armL,armR,legL,legR,cape,capeMesh,capeBase,capeMeshes,capeBases,hair,braids,
+  rig:{head,torso,armL,armR,legL,legR,hair,braids,
    skirtPanels,rocks,staff,cocoonMesh,shell,materials:MAT}};
  return g;
 }
@@ -460,10 +435,11 @@ function preloadObaluaiyeVrm(){
   const vrm=gltf.userData.vrm;
   if(!vrm)throw new Error('Arquivo sem extensão VRM');
   VRMUtils.rotateVRM0(vrm);
-  // Medido em teste: após rotateVRM0 ela encara -Z; o jogo usa frente +Z
-  // (mesma convenção do modelo procedural e do updateFacing), então gira
-  // mais meia volta para alinhar corpo, mira e direção do movimento.
-  vrm.scene.rotation.y+=Math.PI;
+  // Convenção VRM 0.0: no arquivo ela encara -Z (olhos e dedos dos pés em
+  // z negativo). rotateVRM0 gira a cena meia volta, deixando a frente em
+  // +Z — exatamente a convenção do jogo (updateFacing: rotation.y =
+  // atan2(x,z), frente local +Z). NÃO girar de novo: uma segunda meia
+  // volta deixava corpo e cabeça virados ao contrário do movimento/mira.
   try{VRMUtils.removeUnnecessaryVertices(vrm.scene)}catch(_){}
   try{VRMUtils.removeUnnecessaryJoints(vrm.scene)}catch(_){}
   vrm.scene.traverse(o=>{
@@ -490,7 +466,11 @@ function swapToVrm(e){
  scene.remove(old);scene.add(mesh);e.mesh=mesh;
 }
 function makeVrmObaluaiye(m,vrm){
- const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+ const g=new THREE.Group(),body=new THREE.Group();
+ // Pivô no centro do corpo (0,92): rolamento/morte giram em torno dele,
+ // não dos pés, senão o corpo afunda na terra ao virar de cabeça p/ baixo.
+ const pivot=new THREE.Group();pivot.position.y=.92;pivot.userData.baseY=.92;
+ body.position.y=-.92;pivot.add(body);g.add(pivot);
  vrm.scene.scale.setScalar(1.15);
  body.add(vrm.scene);
  const mats=[];
@@ -507,50 +487,36 @@ function makeVrmObaluaiye(m,vrm){
  const boneMat=new THREE.MeshPhongMaterial({color:0xf3e3c2,shininess:35,transparent:true});
  const beadMats=[0xc23b2e,0x1f7a6d,0xf2c14e,0x2b2b2b].map(c=>
   new THREE.MeshPhongMaterial({color:c,shininess:55,transparent:true}));
- const leo=new THREE.MeshPhongMaterial({map:leopardTexture(),side:THREE.DoubleSide,shininess:22,transparent:true});
- mats.push(gold,straw,wood,stone,boneMat,leo,...beadMats);
+ mats.push(gold,straw,wood,stone,boneMat,...beadMats);
  const raw=name=>vrm.humanoid.getRawBoneNode(name);
  const add=(parent,mesh,x,y,z,rx,ry,rz)=>{
   mesh.position.set(x||0,y||0,z||0);mesh.rotation.set(rx||0,ry||0,rz||0);
   parent.add(mesh);return mesh;
  };
- const beadRing=(parent,radius,count,y,z,tilt,scaleY)=>{
-  const ring=new THREE.Group();ring.position.set(0,y,z||0);ring.rotation.x=tilt||0;parent.add(ring);
+ // Ossos crus do VRM0: frente local é -Z, então acessórios são espelhados
+ // em z (zSign=-1) para colar/adorno ficarem na frente, não nas costas.
+ const beadRing=(parent,radius,count,y,z,tilt,scaleY,zSign)=>{
+  const zs=zSign||1;
+  const ring=new THREE.Group();ring.position.set(0,y,z||0);ring.rotation.x=(tilt||0)*zs;parent.add(ring);
   for(let i=0;i<count;i++){const a=i/count*Math.PI*2;
    const bead=new THREE.Mesh(new THREE.SphereGeometry(.021,8,6),
     i%5===0?boneMat:beadMats[i%beadMats.length]);
-   bead.position.set(Math.cos(a)*radius,Math.sin(a)*radius*(scaleY||.72),Math.sin(a)*radius*.35);
+   bead.position.set(Math.cos(a)*radius,Math.sin(a)*radius*(scaleY||.72),Math.sin(a)*radius*.35*zs);
    bead.scale.set(.85,1.25,.85);ring.add(bead)}
   return ring;
  };
  // Colares de contas e búzios no peito.
  const chest=raw('chest')||raw('spine');
- if(chest){beadRing(chest,.155,26,.22,.035,1.15,.78);
-  beadRing(chest,.185,30,.16,.045,1.2,.82);
-  beadRing(chest,.215,34,.095,.05,1.25,.86)}
- // Manto de onça em dois painéis abertos nas costas + franja de palha.
- const cape=new THREE.Group();cape.name='vrmCape';
- if(chest){cape.position.set(0,.24,-.14);chest.add(cape);
-  [-1,1].forEach(side=>{
-   const geo=new THREE.PlaneGeometry(.3,.86,4,6),pos=geo.attributes.position;
-   for(let i=0;i<pos.count;i++){const px=pos.getX(i),py=pos.getY(i),v=(.43-py)/.86;
-    pos.setX(i,px*(1-v*.25));pos.setZ(i,-v*v*.16-Math.abs(px)*.25)}
-   geo.computeVertexNormals();
-   const panel=new THREE.Mesh(geo,leo);
-   add(cape,panel,.17*side,-.42,-.02,.08,side*.16,side*-.05);
-   for(let i=0;i<7;i++){const fr=new THREE.Mesh(new THREE.ConeGeometry(.018,.16,5),straw);
-    add(cape,fr,.17*side-.12+i*.04,-.9,-.17,Math.PI,0,(i-3)*.06)}
-   const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),leo);
-   shoulder.scale.set(1.25,.55,1);add(cape,shoulder,.2*side,.02,.02,0,0,side*-.25);
-  });
- }
+ if(chest){beadRing(chest,.155,26,.22,-.035,1.15,.78,-1);
+  beadRing(chest,.185,30,.16,-.045,1.2,.82,-1);
+  beadRing(chest,.215,34,.095,-.05,1.25,.86,-1)}
  // Franja de palha e contas na cintura.
  const hips=raw('hips');
- if(hips){beadRing(hips,.24,36,.06,0,Math.PI/2,.32);
+ if(hips){beadRing(hips,.24,36,.06,0,Math.PI/2,.32,-1);
   for(let i=0;i<22;i++){const a=i/22*Math.PI*2;
-   if(Math.sin(a)>.72)continue; // abertura na frente
+   if(Math.sin(a)<-.72)continue; // abertura na frente (frente local -Z)
    const fr=new THREE.Mesh(new THREE.ConeGeometry(.02,.24,5),straw);
-   add(hips,fr,Math.cos(a)*.245,-.08,Math.sin(a)*.17,Math.PI+Math.sin(a)*.25,0,-Math.cos(a)*.25)}}
+   add(hips,fr,Math.cos(a)*.245,-.08,Math.sin(a)*.17,Math.PI-Math.sin(a)*.25,0,-Math.cos(a)*.25)}}
  // Braceletes de contas/ouro nos antebraços.
  [['leftLowerArm',-1],['rightLowerArm',1]].forEach(([name,side])=>{
   const arm=raw(name);if(!arm)return;
@@ -561,10 +527,10 @@ function makeVrmObaluaiye(m,vrm){
  // Adorno dourado de leão/sol na testa.
  const head=raw('head');
  if(head){const disc=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.018,20),gold);
-  add(head,disc,0,.24,.145,Math.PI/2,0,0);
+  add(head,disc,0,.24,-.145,Math.PI/2,0,0);
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
    const ray=new THREE.Mesh(new THREE.ConeGeometry(.012,.055,5),gold);
-   add(head,ray,Math.cos(a)*.075,.24+Math.sin(a)*.075,.14,0,0,a-Math.PI/2)}
+   add(head,ray,Math.cos(a)*.075,.24+Math.sin(a)*.075,-.14,0,0,a-Math.PI/2)}
   [-1,1].forEach(side=>{const ear=new THREE.Mesh(new THREE.TorusGeometry(.035,.009,8,18),gold);
    add(head,ear,.105*side,.035,0,0,Math.PI/2,0)})}
  // Cajado de madeira/palha/pedra preso à mão direita.
@@ -621,14 +587,15 @@ function makeVrmObaluaiye(m,vrm){
   bones[name]=node;
   if(node)rest[name]={pos:node.position.clone(),rot:node.rotation.clone()};
  });
- g.userData={orb,body,armPivot:bones.rightUpperArm,hat:head,shieldMesh,mats,
-  vrmRig:{vrm,bones,rest,rocks,cape,staff,rightHand,body,cocoonMesh,shell}};
+ g.userData={orb,body:pivot,armPivot:bones.rightUpperArm,hat:head,shieldMesh,mats,
+  vrmRig:{vrm,bones,rest,rocks,staff,rightHand,body,cocoonMesh,shell}};
  return g;
 }
 function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
  const B=R.bones,rest=R.rest,w=e.walk,mv=e.moveAmt,sw=Math.sin(w),cw=Math.cos(w);
  const run=Math.min(1,Math.max(0,((speed||0)-3.2)/4.2));
- const stride=(.62+run*.38)*mv,crouch=e.crouchK,tuck=e.rollT>0?1:0;
+ const stride=(.62+run*.38)*mv,crouch=e.crouchK,
+  tuck=e.rollT>0?Math.pow(Math.sin(Math.min(1,Math.max(0,1-e.rollT/.42))*Math.PI),.7):0; // encolhe suave no rolamento
  const defend=e.cocoon>0?1:0;
  const set=(name,x,y,z)=>{
   const node=B[name];if(!node||!rest[name])return;
@@ -638,23 +605,27 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
  if(B.hips&&rest.hips){
   B.hips.position.copy(rest.hips.pos);
   B.hips.position.y+=Math.abs(Math.sin(w))*.035*mv+Math.sin(now*.0022)*.008
-   -crouch*.34-tuck*.22+(air?.03:0);
+   -crouch*.28-tuck*.3+(air?.03:0);
   B.hips.position.x+=sw*.025*mv;
  }
- set('hips',mv*.06*e.animDir+crouch*.28,sw*.1*mv,cw*.05*mv);
- set('spine',mv*(.05+run*.1)*e.animDir+crouch*.22+defend*.12,-sw*.09*mv,-cw*.03*mv);
- set('chest',crouch*.14+defend*.1,-sw*.07*mv,0);
- set('upperChest',0,-sw*.05*mv,0);
- set('neck',crouch*.08+defend*.16,sw*.04*mv,0);
- set('head',Math.sin(now*.0022)*.03+crouch*.12+defend*.22-(air?.07:0),-sw*.06*mv,0);
+ // Agachamento natural: quadril desce 0,28 com coxa 0,92/joelho 1,55
+ // (conta fecha com os comprimentos da perna: pés ficam no chão) e
+ // tronco inclina pouco, cabeça olhando p/ frente. Rolando, encolhe
+ // em bola: quadril p/ perto do pivô e tronco/cabeça dobrados p/ frente.
+ set('hips',mv*.06*e.animDir+crouch*.18+tuck*.45,sw*.1*mv,cw*.05*mv);
+ set('spine',mv*(.05+run*.1)*e.animDir+crouch*.16+tuck*.4+defend*.12,-sw*.09*mv,-cw*.03*mv);
+ set('chest',crouch*.08+tuck*.3+defend*.1,-sw*.07*mv,0);
+ set('upperChest',tuck*.15,0,0);
+ set('neck',-crouch*.04+tuck*.2+defend*.16,sw*.04*mv,0);
+ set('head',Math.sin(now*.0022)*.03-crouch*.02+tuck*.25+defend*.22-(air?.07:0),-sw*.06*mv,0);
  // Pernas: T-pose normalizada, passo p/ frente é rotation.x negativo;
  // joelho dobra p/ trás com rotation.x positivo.
- set('leftUpperLeg',-sw*stride-crouch*1.05-(air?.65:0)-tuck*1.5-defend*.1,0,-.04-defend*.1);
- set('rightUpperLeg',sw*stride-crouch*1.05-(air?.3:0)-tuck*1.5+defend*.1,0,.04+defend*.1);
- set('leftLowerLeg',Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.8+(air?.95:0)+tuck*2.05+defend*.16,0,0);
- set('rightLowerLeg',Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.8+(air?.55:0)+tuck*2.05+defend*.16,0,0);
- set('leftFoot',sw*.35*mv-crouch*.65-(air?.45:0)-tuck*.7,0,0);
- set('rightFoot',-sw*.35*mv-crouch*.65-(air?.25:0)-tuck*.7,0,0);
+ set('leftUpperLeg',-sw*stride-crouch*.92-(air?.65:0)-tuck*1.5-defend*.1,0,-.04-crouch*.1-defend*.1);
+ set('rightUpperLeg',sw*stride-crouch*.92-(air?.3:0)-tuck*1.5+defend*.1,0,.04+crouch*.1+defend*.1);
+ set('leftLowerLeg',Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.55+(air?.95:0)+tuck*2.05+defend*.16,0,0);
+ set('rightLowerLeg',Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.55+(air?.55:0)+tuck*2.05+defend*.16,0,0);
+ set('leftFoot',sw*.35*mv-crouch*.63-(air?.45:0)-tuck*.7,0,0);
+ set('rightFoot',-sw*.35*mv-crouch*.63-(air?.25:0)-tuck*.7,0,0);
  // Braços: abaixar do T-pose é z positivo à esquerda, negativo à direita;
  // cotovelo p/ frente é y positivo à esquerda, negativo à direita.
  let lDown=1.18-sw*(.28+run*.2)*mv,lFwd=.18+sw*(.35+run*.25)*mv,lElbow=.42+Math.max(0,sw)*.45*mv;
@@ -686,10 +657,9 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
  set('rightLowerArm',0,-rElbow,0);
  set('leftHand',0,.12,0);set('rightHand',0,-.18,0);
  set('leftShoulder',0,0,.08);set('rightShoulder',0,0,-.08);
- // Manto e pedras acompanham; conjurando, pedras giram rápido e sobem.
- if(R.cape){R.cape.rotation.x=.06+mv*(.22+run*.2)*e.animDir+(air?.34:0);
-  R.cape.rotation.z=sw*.06*mv}
+ // Pedras acompanham; conjurando, giram rápido e sobem.
  R.rocks.rotation.y+=dt*(castK>0?4.6:.95);
+ R.rocks.scale.setScalar(1-tuck*.45);R.rocks.position.y=tuck*.45; // pedras recolhem p/ perto do pivô rolando
  R.rocks.children.forEach((rock,i)=>{
   rock.position.y=rock.userData.h+Math.sin(now*.003+i*1.7)*.12+castK*.5;
   rock.rotation.x+=dt*1.6;rock.rotation.y+=dt*2.1});
@@ -1342,7 +1312,7 @@ function endRound(playerWon){
  setTimeout(()=>{resetRound();playing=true;showMsg('ROUND '+round+' — LUTEM!')},1800);
 }
 function resetRound(){
- [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.rollT=e.rollCd=e.invulnT=0;e.cocoon=0;e.cocoonT=0;e.defendCd=0;e.castIdx=-1;e.healT=0;e.healFxT=0;e.crouch=false;e.crouchK=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=0;e.mesh.scale.set(1,1,1)});
+ [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.rollT=e.rollCd=e.invulnT=0;e.cocoon=0;e.cocoonT=0;e.defendCd=0;e.castIdx=-1;e.healT=0;e.healFxT=0;e.crouch=false;e.crouchK=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=e.mesh.userData.body.userData.baseY||0;e.mesh.scale.set(1,1,1)});
  player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.02;
  player.faceA=player.castFaceA=Math.PI;player.mesh.rotation.y=Math.PI;player.prevX=0;player.prevZ=10;
  npc.faceA=npc.castFaceA=0;npc.mesh.rotation.y=0;npc.prevX=0;npc.prevZ=-10;
@@ -1357,7 +1327,7 @@ function updateHud(){
 
 // Animação procedural elaborada da Filha de Obaluaiê.
 // Andar/correr firmes, pulo, rolamento, agachamento, casulo, dano, morte
-// e um gesto próprio para cada magia. Manto, tranças e painéis da saia
+// e um gesto próprio para cada magia. Tranças e painéis da saia
 // balançam com atraso em relação ao corpo.
 function animateObaluaiye(e,R,now,dt,castP,castK,air,speed){
  const w=e.walk,mv=e.moveAmt,sw=Math.sin(w),cw=Math.cos(w);
@@ -1383,20 +1353,6 @@ function animateObaluaiye(e,R,now,dt,castP,castK,air,speed){
  R.head.rotation.y=-sw*.08*mv;
  R.head.rotation.x=Math.sin(now*.0022)*.035+crouch*.18+defend*.28-(air?.08:0);
 
- // Manto com caimento ondulado: vértices balançam com o movimento.
- R.cape.rotation.x=.1+mv*(.3+run*.28)*(e.animDir==null?1:e.animDir)+Math.sin(w*1.25)*.055*mv+(air?.42:0)-defend*.05;
- R.cape.rotation.z=sw*.075*mv;
- const capePanels=R.capeMeshes||(R.capeMesh?[R.capeMesh]:[]);
- capePanels.forEach((cm,ci)=>{
-  const pos=cm.geometry.attributes.position,base=(R.capeBases||[R.capeBase])[ci];
-  const amp=.02+mv*.06+(air?.07:0);
-  for(let i=0;i<pos.count;i++){
-   const px=base[i*3],py=base[i*3+1],v=(0.54-py)/1.08; // 0 ombro, 1 barra
-   pos.setZ(i,base[i*3+2]+
-    Math.sin(now*.006+px*4.2+v*5.5+ci*2)*amp*v+
-    Math.sin(w*1.6+v*4)*.04*mv*v);
-   pos.setX(i,px+Math.sin(now*.004+v*3+ci)*.014*v);}
-  pos.needsUpdate=true;cm.geometry.computeVertexNormals();});
  // Tranças com atraso elástico e painéis da saia acompanhando o passo.
  if(R.braids)R.braids.forEach((b,i)=>{
   b.rotation.x=b.userData.baseX+Math.sin(w*1.35+b.userData.phase)*(.035+run*.05)*mv
@@ -1518,11 +1474,15 @@ function loop(now){
    e.squash*=Math.pow(.0005,dt);
    let air=e.mesh.position.y>0.05;
    let bob=e.moveAmt*Math.abs(Math.sin(e.walk))*.14+Math.sin(now*.0022)*.025; // andar + respiração
-   body.position.y=bob-e.crouchK*.45+(e.rollT>0?.25:0);
+   const isVrm=!!u.vrmRig,baseY=body.userData.baseY||0;
+   // VRM: agachar/encolher é só nos ossos e o rolamento gira no pivô
+   // central. O agachamento genérico (descer+inclinar+amassar escala)
+   // por cima afundava e amassava ela dentro da terra.
+   body.position.y=baseY+bob-(isVrm?0:e.crouchK*.45)+(e.rollT>0&&!isVrm?.25:0);
    body.rotation.z=Math.sin(e.walk)*.09*e.moveAmt+(e.hurtT>0?Math.sin(now*.09)*.14:0); // balanço + tranco
-   body.rotation.x=e.moveAmt*.13*e.animDir+(air?-.18:0)+(e.hurtT>0?-.22:0)+e.crouchK*.55+(e.rollT>0?(0.42-e.rollT)/0.42*Math.PI*2:0); // inclina p/ direção do passo/agacha/rola
+   body.rotation.x=e.moveAmt*.13*e.animDir+(air?-.18:0)+(e.hurtT>0?-.22:0)+(isVrm?0:e.crouchK*.55)+(e.rollT>0?(0.42-e.rollT)/0.42*Math.PI*2:0); // inclina p/ direção do passo/agacha/rola
    body.rotation.y=e.spinA;
-   let sy=(1-e.squash*.35+(air?.12:0))*(1-e.crouchK*.38),sxz=1+e.squash*.25+e.crouchK*.12;
+   let sy=(1-e.squash*.35+(air?.12:0))*(isVrm?1:1-e.crouchK*.38),sxz=1+e.squash*.25+(isVrm?0:e.crouchK*.12);
    body.scale.set(sxz,sy,sxz); // agacha no pulo/pouso, estica no ar
    // braço/cajado: levanta ao conjurar, balança andando
    let castP=e.castT>0?1-e.castT/(e.castDur||.45):0;let castK=e.castT>0?Math.sin(castP*Math.PI):0;
@@ -1542,7 +1502,7 @@ function loop(now){
    if(e.shield>0){u.shieldMesh.scale.setScalar(1+Math.sin(now*.01)*.06);u.shieldMesh.rotation.y+=dt*2}
    let op=e.invisT>0?.22:1;u.mats.forEach(m=>m.opacity=op);
    // morte: cai de costas
-   if(e.dead){e.deadT+=dt;body.rotation.x=-Math.min(Math.PI/2,e.deadT*3.2);body.rotation.z=0;body.position.y=Math.max(0,.35-e.deadT)}
+   if(e.dead){e.deadT+=dt;body.rotation.x=-Math.min(Math.PI/2,e.deadT*3.2);body.rotation.z=0;body.position.y=Math.max(u.vrmRig?.45:0,(body.userData.baseY||0)+.35-e.deadT)}
   });
   $('blind').style.opacity=player.blindT>0?Math.min(.85,player.blindT):0;
   updateParticles(dt);updateRunes(dt);updateEffects(dt);
@@ -1563,7 +1523,7 @@ function loop(now){
   }
   // Câmera over-shoulder próxima (estilo HUD v2): mago grande à esquerda,
   // da coxa/cintura pra cima, mira central livre. Distância maior que o
-  // modelo+manto+cabelo da Filha de Obaluaiê p/ câmera não entrar nela.
+  // modelo+cabelo da Filha de Obaluaiê p/ câmera não entrar nela.
   const camDist=4.05,shoulder=1.45;
   const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw);       // frente do mago
   const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);    // direita da câmera
