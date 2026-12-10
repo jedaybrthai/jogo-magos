@@ -304,7 +304,7 @@ let fxTimer=null;
 function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
 const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — gire a mira durante o balanço para acompanhar o alvo; o ponto final é a direção ao atingir o chão','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
 function doRoll(){
- if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0)return;
+ if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0||player.cocoon>0)return; // casulo ativo: nao rola
  cancelHeal(player,'rolou');
  let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
  let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
@@ -512,9 +512,10 @@ function doDefend(e){
   if(e===player&&training)showFx('Casulo desfeito.');return}
  if(e.defendCd>0){if(e===player)showMsg('Defesa recarregando!');return}
  if(e.mage.name==='Filha de Obaluaiê'){
-  e.cocoon=5;e.cocoonT=8;e.defendCd=7;
+  if(e.mesh.position.y>0.05||e.rollT>0){if(e===player)showMsg('Defenda parada, no chão!');return}
+  e.cocoon=5;e.cocoonT=8;e.defendCd=7;e.rollT=0;e.crouch=false;e.push={x:0,z:0};e.vy=0;
   spawnParticles(e.mesh.position.clone().setY(.5),0xc9a15e,36,3.6,.9,.17,5);
-  if(e===player)showFx('🛡️ Casulo de areia: aguenta 5 danos. Aperte DEFENDER de novo para desfazer.');
+  if(e===player)showFx('🛡️ Casulo de areia: aguenta 5 danos, mas você fica parada — não anda, pula nem rola. Aperte DEFENDER de novo para desfazer.');
  }else{e.shield=Math.max(e.shield,2.5);e.defendCd=5;
   spawnParticles(e.mesh.position.clone().setY(1.4),0x66ccff,18,2.5,.7,.13,3)}
 }
@@ -606,7 +607,7 @@ function fire(){
  let dir=aim.sub(origin).normalize();
  if(!cast(player,npc,selected,dir,groundAimPoint(player)))showMsg('Sem mana ou recarregando!');
 }
-function jump(e){if(e.mesh.position.y===0&&e.bindT<=0&&!e.dead){cancelHeal(e,'pulou');e.vy=7;e.squash=-.35}}
+function jump(e){if(e.mesh.position.y===0&&e.bindT<=0&&e.cocoon<=0&&!e.dead){cancelHeal(e,'pulou');e.vy=7;e.squash=-.35}}
 // ===== Sistema de toque reescrito do zero =====
 // Um único ouvinte no window. Cada pointerId entra num mapa com um papel:
 // 'joy' (metade esquerda), 'cam' (metade direita fora dos botões) ou 'btn'.
@@ -639,7 +640,7 @@ addEventListener('pointerdown',e=>{
   if(act==='ab')selectAb(+btn.dataset.idx);
   else if(act==='roll')doRoll();
   else if(act==='defend')doDefend(player);
-  else if(act==='crouch'){player.crouch=true;btn.classList.add('on');p.crouchBtn=btn}
+  else if(act==='crouch'){if(player.cocoon<=0){player.crouch=true;btn.classList.add('on');p.crouchBtn=btn}}
   else if(act==='jump')jump(player);
   else if(act==='fire'){fire();p.timer=setInterval(()=>{if(playing)fire()},280)}
   return;
@@ -683,7 +684,7 @@ addEventListener('contextmenu',e=>{if(player&&$('hud').style.display==='block')e
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key>='1'&&e.key<='5')selectAb(+e.key-1);if(e.code==='Space'){e.preventDefault();fire()}if(e.key.toLowerCase()==='q'&&player)jump(player);
  if((e.key==='Shift')&&player&&!e.repeat)doRoll();
  if((e.key.toLowerCase()==='f'||e.key.toLowerCase()==='e')&&player&&!e.repeat)doDefend(player);
- if((e.key.toLowerCase()==='c'||e.key==='Control')&&player){player.crouch=true;$('crouch').classList.add('on')}});
+ if((e.key.toLowerCase()==='c'||e.key==='Control')&&player&&player.cocoon<=0){player.crouch=true;$('crouch').classList.add('on')}});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;
  if((e.key.toLowerCase()==='c'||e.key==='Control')&&player&&!keys.c){player.crouch=false;$('crouch').classList.remove('on')}});
 function clampArena(e){
@@ -802,13 +803,14 @@ function loop(now){
   let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyVec.y;
   let r=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.x;
   if(playing&&player.healT>0&&playerTryingMove())cancelHeal(player,'andou');
-  if(playing&&player.rollT>0){player.mesh.position.x+=player.rollDir.x*15*dt;player.mesh.position.z+=player.rollDir.z*15*dt}
+  if(playing&&player.cocoon>0){player.rollT=0;player.crouch=false;player.push={x:0,z:0}} // casulo: imovel (camera/mira giram, ela nao)
+  else if(playing&&player.rollT>0){player.mesh.position.x+=player.rollDir.x*15*dt;player.mesh.position.z+=player.rollDir.z*15*dt}
   else if(playing&&(f||r)&&player.bindT<=0){
-   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt*(player.slowT>0?.45:1)*(player.spinT>0?.35:1)*(player.crouch?.45:1)*(player.cocoon>0?.5:1);
+   let m=Math.hypot(f,r);f/=m;r/=m;let sp=7*dt*(player.slowT>0?.45:1)*(player.spinT>0?.35:1)*(player.crouch?.45:1);
    player.mesh.position.x+=(-Math.sin(yaw)*f+Math.cos(yaw)*r)*sp;
    player.mesh.position.z+=(-Math.cos(yaw)*f-Math.sin(yaw)*r)*sp;
   }
-  player.mesh.rotation.y=yaw+Math.PI;
+  if(player.cocoon<=0)player.mesh.rotation.y=yaw+Math.PI; // no casulo ela nao gira junto; so a camera/mira
   // NPC AI
   if(training&&playing){npc.hp=Math.min(100,npc.hp+6*dt);npc.mesh.rotation.y=Math.atan2(player.mesh.position.x-npc.mesh.position.x,player.mesh.position.z-npc.mesh.position.z);
    // boneco volta sozinho pro lugar depois de ser empurrado/puxado
@@ -821,12 +823,13 @@ function loop(now){
      if(Math.random()<.18)jump(npc);
      if(npc.cocoon>0&&Math.random()<.5)doDefend(npc);else if(Math.random()<.14)doDefend(npc);
    }
-   let want=npc.bindT>0||npc.healT>0?0:dist>11?1:dist<6?-1:0;let sp=(npc.healT>0?0:5.2)*dt*(npc.slowT>0?.45:1)*(npc.spinT>0?.35:1)*(npc.cocoon>0?.5:1);
+   let want=npc.bindT>0||npc.healT>0||npc.cocoon>0?0:dist>11?1:dist<6?-1:0;let sp=(npc.healT>0||npc.cocoon>0?0:5.2)*dt*(npc.slowT>0?.45:1)*(npc.spinT>0?.35:1);
    npc.mesh.position.x+=(toP.x*want + -toP.z*npc.strafe*.8)*sp;
    npc.mesh.position.z+=(toP.z*want + toP.x*npc.strafe*.8)*sp;
-   npc.mesh.rotation.y=Math.atan2(toP.x,toP.z);
+   if(npc.cocoon<=0)npc.mesh.rotation.y=Math.atan2(toP.x,toP.z);
   }
   [player,npc].forEach(e=>{
+   if(e.cocoon>0){e.push={x:0,z:0};e.rollT=0;e.crouch=false;if(e.mesh.position.y===0)e.vy=0}
    // empurrão/puxão físico com atrito
    e.mesh.position.x+=e.push.x*dt;e.mesh.position.z+=e.push.z*dt;
    e.push.x*=Math.pow(.02,dt);e.push.z*=Math.pow(.02,dt);
