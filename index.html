@@ -55,8 +55,17 @@ button.big{background:#ffcf3f;border:0;padding:14px 28px;border-radius:99px;font
  <div id="abilities"></div><button id="defend" data-act="defend">DEFENDER</button><button id="crouch" data-act="crouch">AGACHAR</button><button id="roll" data-act="roll">ROLAR</button><button id="jump" data-act="jump">PULAR</button><button id="fire" data-act="fire">DISPARAR</button>
 </div>
 <div id="end" class="panel"><h1 id="endTitle"></h1><p id="endText"></p><button class="big" onclick="location.reload()">↻ Revanche</button></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+ "@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.0/lib/three-vrm.module.min.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
 const MAGES=[
 {name:'Filha de Obaluaiê',icon:'🪨',color:0x8a5a2b,skin:0x5a3319,desc:'África • terra firme e forte<br>Pedra, terremoto e casulo de areia',abs:[['✊','Punho da Terra',0xb9823e,18],['🌍','Terremoto',0x8a5a2b,16],['🌿','Cura da Terra',0x7fae4c,0],['🪨','Lança de Pedra',0xa67c52,15],['🔨','Martelo de Pedra',0xd8a84e,34]]},
 {name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
@@ -88,7 +97,7 @@ function leopardTexture(){
    const rx=px+Math.cos(t)*(r+Math.random()*2),ry=py+Math.sin(t)*(r+Math.random()*2);
    a?x.lineTo(rx,ry):x.moveTo(rx,ry)}x.closePath();x.stroke();
   x.fillStyle='#8a5518';x.beginPath();x.arc(px,py,r*.38,0,7);x.fill()}
- const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
  tex.repeat.set(1.6,1.6);return tex;
 }
 function diamondTexture(base,line,accent){
@@ -103,7 +112,7 @@ function diamondTexture(base,line,accent){
   x.moveTo(cx,cy-16);x.lineTo(cx+16,cy);x.lineTo(cx,cy+16);x.lineTo(cx-16,cy);x.closePath();x.stroke();
   x.strokeStyle=line;x.lineWidth=4;
   x.fillStyle=accent;x.beginPath();x.arc(cx,cy,3.5,0,7);x.fill()}
- const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
  tex.repeat.set(2,2);return tex;
 }
 function makeObaluaiye(m){
@@ -437,8 +446,279 @@ function makeObaluaiye(m){
    skirtPanels,rocks,staff,cocoonMesh,shell,materials:MAT}};
  return g;
 }
+// ===== Filha de Obaluaiê: modelo VRM criado pelo Franck no VRoid =====
+// O .vrm fica ao lado do index.html para publicar junto no GitHub Pages.
+// Ele é pré-carregado; se a luta começar antes de baixar (ou se falhar),
+// o modelo procedural acima entra como reserva e é trocado ao carregar.
+const OBALUAIYE_VRM_URL=new URL('./filha-de-obaluaie.vrm',import.meta.url).href;
+let obaluaiyeVrm=null,obaluaiyeVrmPromise=null,obaluaiyeVrmFailed=false;
+function preloadObaluaiyeVrm(){
+ if(obaluaiyeVrmPromise)return obaluaiyeVrmPromise;
+ const loader=new GLTFLoader();
+ loader.register(parser=>new VRMLoaderPlugin(parser));
+ obaluaiyeVrmPromise=loader.loadAsync(OBALUAIYE_VRM_URL).then(gltf=>{
+  const vrm=gltf.userData.vrm;
+  if(!vrm)throw new Error('Arquivo sem extensão VRM');
+  VRMUtils.rotateVRM0(vrm);
+  // Medido em teste: após rotateVRM0 ela encara -Z; o jogo usa frente +Z
+  // (mesma convenção do modelo procedural e do updateFacing), então gira
+  // mais meia volta para alinhar corpo, mira e direção do movimento.
+  vrm.scene.rotation.y+=Math.PI;
+  try{VRMUtils.removeUnnecessaryVertices(vrm.scene)}catch(_){}
+  try{VRMUtils.removeUnnecessaryJoints(vrm.scene)}catch(_){}
+  vrm.scene.traverse(o=>{
+   if(o.isMesh||o.isSkinnedMesh)o.frustumCulled=false; // câmera colada não some com ela
+  });
+  obaluaiyeVrm=vrm;
+  // Se já houver uma Filha de Obaluaiê procedural em cena, troca na hora.
+  [player,npc].forEach(e=>{
+   if(e&&e.mage.name==='Filha de Obaluaiê'&&!e.mesh.userData.vrmRig)swapToVrm(e);
+  });
+  return vrm;
+ }).catch(err=>{
+  obaluaiyeVrmFailed=true;
+  console.warn('VRM da Filha de Obaluaiê não carregou; usando modelo reserva.',err);
+  if(player&&player.mage.name==='Filha de Obaluaiê')showMsg('Modelo VRoid não carregou; usando reserva.');
+  return null;
+ });
+ return obaluaiyeVrmPromise;
+}
+function swapToVrm(e){
+ if(!obaluaiyeVrm||!scene||e.mesh.userData.vrmRig)return;
+ const old=e.mesh,mesh=makeVrmObaluaiye(e.mage,obaluaiyeVrm);
+ mesh.position.copy(old.position);mesh.rotation.copy(old.rotation);
+ scene.remove(old);scene.add(mesh);e.mesh=mesh;
+}
+function makeVrmObaluaiye(m,vrm){
+ const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+ vrm.scene.scale.setScalar(1.15);
+ body.add(vrm.scene);
+ const mats=[];
+ vrm.scene.traverse(o=>{
+  if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>{
+   if(!mats.includes(mt)){mt.transparent=true;mats.push(mt)}
+  });
+ });
+ // Materiais dos acessórios afro adicionados por cima do modelo.
+ const gold=new THREE.MeshPhongMaterial({color:0xe8b85a,shininess:90,specular:0xffe0a0,emissive:0x332005,transparent:true});
+ const straw=new THREE.MeshPhongMaterial({color:0xd9b36a,shininess:8,transparent:true});
+ const wood=new THREE.MeshPhongMaterial({color:0x6b4423,shininess:16,transparent:true});
+ const stone=new THREE.MeshPhongMaterial({color:0x9a7a58,shininess:6,flatShading:true,transparent:true});
+ const boneMat=new THREE.MeshPhongMaterial({color:0xf3e3c2,shininess:35,transparent:true});
+ const beadMats=[0xc23b2e,0x1f7a6d,0xf2c14e,0x2b2b2b].map(c=>
+  new THREE.MeshPhongMaterial({color:c,shininess:55,transparent:true}));
+ const leo=new THREE.MeshPhongMaterial({map:leopardTexture(),side:THREE.DoubleSide,shininess:22,transparent:true});
+ mats.push(gold,straw,wood,stone,boneMat,leo,...beadMats);
+ const raw=name=>vrm.humanoid.getRawBoneNode(name);
+ const add=(parent,mesh,x,y,z,rx,ry,rz)=>{
+  mesh.position.set(x||0,y||0,z||0);mesh.rotation.set(rx||0,ry||0,rz||0);
+  parent.add(mesh);return mesh;
+ };
+ const beadRing=(parent,radius,count,y,z,tilt,scaleY)=>{
+  const ring=new THREE.Group();ring.position.set(0,y,z||0);ring.rotation.x=tilt||0;parent.add(ring);
+  for(let i=0;i<count;i++){const a=i/count*Math.PI*2;
+   const bead=new THREE.Mesh(new THREE.SphereGeometry(.021,8,6),
+    i%5===0?boneMat:beadMats[i%beadMats.length]);
+   bead.position.set(Math.cos(a)*radius,Math.sin(a)*radius*(scaleY||.72),Math.sin(a)*radius*.35);
+   bead.scale.set(.85,1.25,.85);ring.add(bead)}
+  return ring;
+ };
+ // Colares de contas e búzios no peito.
+ const chest=raw('chest')||raw('spine');
+ if(chest){beadRing(chest,.155,26,.22,.035,1.15,.78);
+  beadRing(chest,.185,30,.16,.045,1.2,.82);
+  beadRing(chest,.215,34,.095,.05,1.25,.86)}
+ // Manto de onça em dois painéis abertos nas costas + franja de palha.
+ const cape=new THREE.Group();cape.name='vrmCape';
+ if(chest){cape.position.set(0,.24,-.14);chest.add(cape);
+  [-1,1].forEach(side=>{
+   const geo=new THREE.PlaneGeometry(.3,.86,4,6),pos=geo.attributes.position;
+   for(let i=0;i<pos.count;i++){const px=pos.getX(i),py=pos.getY(i),v=(.43-py)/.86;
+    pos.setX(i,px*(1-v*.25));pos.setZ(i,-v*v*.16-Math.abs(px)*.25)}
+   geo.computeVertexNormals();
+   const panel=new THREE.Mesh(geo,leo);
+   add(cape,panel,.17*side,-.42,-.02,.08,side*.16,side*-.05);
+   for(let i=0;i<7;i++){const fr=new THREE.Mesh(new THREE.ConeGeometry(.018,.16,5),straw);
+    add(cape,fr,.17*side-.12+i*.04,-.9,-.17,Math.PI,0,(i-3)*.06)}
+   const shoulder=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),leo);
+   shoulder.scale.set(1.25,.55,1);add(cape,shoulder,.2*side,.02,.02,0,0,side*-.25);
+  });
+ }
+ // Franja de palha e contas na cintura.
+ const hips=raw('hips');
+ if(hips){beadRing(hips,.24,36,.06,0,Math.PI/2,.32);
+  for(let i=0;i<22;i++){const a=i/22*Math.PI*2;
+   if(Math.sin(a)>.72)continue; // abertura na frente
+   const fr=new THREE.Mesh(new THREE.ConeGeometry(.02,.24,5),straw);
+   add(hips,fr,Math.cos(a)*.245,-.08,Math.sin(a)*.17,Math.PI+Math.sin(a)*.25,0,-Math.cos(a)*.25)}}
+ // Braceletes de contas/ouro nos antebraços.
+ [['leftLowerArm',-1],['rightLowerArm',1]].forEach(([name,side])=>{
+  const arm=raw(name);if(!arm)return;
+  for(let i=0;i<3;i++){const band=new THREE.Mesh(
+    new THREE.TorusGeometry(.052,.012,8,20),i===1?gold:beadMats[i]);
+   add(arm,band,side*(.15+i*.025),0,0,0,Math.PI/2,0)}
+ });
+ // Adorno dourado de leão/sol na testa.
+ const head=raw('head');
+ if(head){const disc=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.018,20),gold);
+  add(head,disc,0,.24,.145,Math.PI/2,0,0);
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
+   const ray=new THREE.Mesh(new THREE.ConeGeometry(.012,.055,5),gold);
+   add(head,ray,Math.cos(a)*.075,.24+Math.sin(a)*.075,.14,0,0,a-Math.PI/2)}
+  [-1,1].forEach(side=>{const ear=new THREE.Mesh(new THREE.TorusGeometry(.035,.009,8,18),gold);
+   add(head,ear,.105*side,.035,0,0,Math.PI/2,0)})}
+ // Cajado de madeira/palha/pedra preso à mão direita.
+ const staff=new THREE.Group();staff.name='vrmStaff';
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.026,.034,1.9,10),wood);
+ shaft.position.y=.05;staff.add(shaft);
+ for(let i=0;i<5;i++){const wrap=new THREE.Mesh(new THREE.TorusGeometry(.04,.012,8,18),straw);
+  wrap.position.y=.52+i*.09;wrap.rotation.x=Math.PI/2;staff.add(wrap)}
+ const staffStone=new THREE.Mesh(new THREE.DodecahedronGeometry(.13),stone);
+ staffStone.position.y=1.02;staffStone.scale.set(.8,1.35,.8);staff.add(staffStone);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.085,14,10),
+  new THREE.MeshBasicMaterial({color:0xffc766,transparent:true}));
+ orb.position.y=1.02;staff.add(orb);mats.push(orb.material);
+ for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
+  const fr=new THREE.Mesh(new THREE.ConeGeometry(.016,.2,5),straw);
+  fr.position.set(Math.cos(a)*.07,.82,Math.sin(a)*.07);
+  fr.rotation.set(Math.PI+Math.sin(a)*.35,0,-Math.cos(a)*.35);staff.add(fr)}
+ const rightHand=raw('rightHand');
+ // Cajado fica no grupo do corpo e segue a posição da mão a cada frame
+ // (animateVrmObaluaiye): preso direto no osso ele entortava com o braço.
+ staff.position.set(-.3,1.05,.12);staff.rotation.z=.1;body.add(staff);
+ // Pedras flutuantes orbitando o corpo (não presas a osso).
+ const rocks=new THREE.Group();rocks.name='floatingRocks';body.add(rocks);
+ for(let i=0;i<7;i++){const a=i/7*Math.PI*2;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.09+((i*37)%10)/130),stone);
+  rock.position.set(Math.cos(a)*.88,.75+((i*53)%10)/8,Math.sin(a)*.88);
+  rock.userData={a,h:rock.position.y};rocks.add(rock)}
+ // Sombra de contato, casulo de areia e escudo: mesma interface do reserva.
+ const blob=new THREE.Mesh(new THREE.CircleGeometry(.72,24),
+  new THREE.MeshBasicMaterial({color:0x2a1408,transparent:true,opacity:.32,depthWrite:false}));
+ blob.rotation.x=-Math.PI/2;blob.position.y=.02;g.add(blob);
+ const cocoonMesh=new THREE.Group();cocoonMesh.position.y=1.15;cocoonMesh.name='cocoon';g.add(cocoonMesh);
+ const shell=new THREE.Mesh(new THREE.SphereGeometry(1.0,18,14),
+  new THREE.MeshLambertMaterial({color:0xc9a15e,transparent:true,opacity:.62,depthWrite:false}));
+ shell.scale.set(1,1.3,1);cocoonMesh.add(shell);
+ for(let i=0;i<3;i++){const ring=new THREE.Mesh(
+   new THREE.TorusGeometry(.98-i*.16,.045,8,28),
+   new THREE.MeshPhongMaterial({color:0x8a5a2b,transparent:true}));
+  ring.position.y=-.55+i*.55;ring.rotation.x=Math.PI/2;cocoonMesh.add(ring);
+  mats.push(ring.material)}
+ cocoonMesh.visible=false;
+ const shieldMesh=new THREE.Mesh(new THREE.SphereGeometry(1.12,18,14),
+  new THREE.MeshBasicMaterial({color:0x66ccff,transparent:true,opacity:.28,depthWrite:false}));
+ shieldMesh.position.y=1.25;shieldMesh.visible=false;g.add(shieldMesh);
+ // Ossos normalizados + poses de repouso para animação procedural.
+ const boneNames=['hips','spine','chest','upperChest','neck','head',
+  'leftShoulder','rightShoulder','leftUpperArm','rightUpperArm',
+  'leftLowerArm','rightLowerArm','leftHand','rightHand',
+  'leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg',
+  'leftFoot','rightFoot'];
+ const bones={},rest={};
+ boneNames.forEach(name=>{
+  const node=vrm.humanoid.getNormalizedBoneNode(name);
+  bones[name]=node;
+  if(node)rest[name]={pos:node.position.clone(),rot:node.rotation.clone()};
+ });
+ g.userData={orb,body,armPivot:bones.rightUpperArm,hat:head,shieldMesh,mats,
+  vrmRig:{vrm,bones,rest,rocks,cape,staff,rightHand,body,cocoonMesh,shell}};
+ return g;
+}
+function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
+ const B=R.bones,rest=R.rest,w=e.walk,mv=e.moveAmt,sw=Math.sin(w),cw=Math.cos(w);
+ const run=Math.min(1,Math.max(0,((speed||0)-3.2)/4.2));
+ const stride=(.62+run*.38)*mv,crouch=e.crouchK,tuck=e.rollT>0?1:0;
+ const defend=e.cocoon>0?1:0;
+ const set=(name,x,y,z)=>{
+  const node=B[name];if(!node||!rest[name])return;
+  node.rotation.set(rest[name].rot.x+(x||0),rest[name].rot.y+(y||0),rest[name].rot.z+(z||0));
+ };
+ // Quadril: balanço do passo, respiração, agachar e recolher no rolamento.
+ if(B.hips&&rest.hips){
+  B.hips.position.copy(rest.hips.pos);
+  B.hips.position.y+=Math.abs(Math.sin(w))*.035*mv+Math.sin(now*.0022)*.008
+   -crouch*.34-tuck*.22+(air?.03:0);
+  B.hips.position.x+=sw*.025*mv;
+ }
+ set('hips',mv*.06*e.animDir+crouch*.28,sw*.1*mv,cw*.05*mv);
+ set('spine',mv*(.05+run*.1)*e.animDir+crouch*.22+defend*.12,-sw*.09*mv,-cw*.03*mv);
+ set('chest',crouch*.14+defend*.1,-sw*.07*mv,0);
+ set('upperChest',0,-sw*.05*mv,0);
+ set('neck',crouch*.08+defend*.16,sw*.04*mv,0);
+ set('head',Math.sin(now*.0022)*.03+crouch*.12+defend*.22-(air?.07:0),-sw*.06*mv,0);
+ // Pernas: T-pose normalizada, passo p/ frente é rotation.x negativo;
+ // joelho dobra p/ trás com rotation.x positivo.
+ set('leftUpperLeg',-sw*stride-crouch*1.05-(air?.65:0)-tuck*1.5-defend*.1,0,-.04-defend*.1);
+ set('rightUpperLeg',sw*stride-crouch*1.05-(air?.3:0)-tuck*1.5+defend*.1,0,.04+defend*.1);
+ set('leftLowerLeg',Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.8+(air?.95:0)+tuck*2.05+defend*.16,0,0);
+ set('rightLowerLeg',Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.8+(air?.55:0)+tuck*2.05+defend*.16,0,0);
+ set('leftFoot',sw*.35*mv-crouch*.65-(air?.45:0)-tuck*.7,0,0);
+ set('rightFoot',-sw*.35*mv-crouch*.65-(air?.25:0)-tuck*.7,0,0);
+ // Braços: abaixar do T-pose é z positivo à esquerda, negativo à direita;
+ // cotovelo p/ frente é y positivo à esquerda, negativo à direita.
+ let lDown=1.18-sw*(.28+run*.2)*mv,lFwd=.18+sw*(.35+run*.25)*mv,lElbow=.42+Math.max(0,sw)*.45*mv;
+ let rDown=1.18+sw*(.2+run*.14)*mv,rFwd=.42-sw*(.25+run*.18)*mv,rElbow=.62+Math.max(0,-sw)*.3*mv;
+ let lSide=0,rSide=0;
+ if(air){lDown=rDown=.55;lFwd=rFwd=.75;lElbow=rElbow=.35}                 // pulo: braços abertos
+ if(crouch>.4){lFwd=.85;rFwd=1.0;lElbow=.95;rElbow=.72;lDown=rDown=.95}    // agachada: cajado à frente
+ if(tuck){lFwd=rFwd=1.65;lElbow=rElbow=2.1;lDown=rDown=1.35}              // rolando: encolhe
+ if(defend){lFwd=1.2;rFwd=.25;lElbow=1.9;rElbow=.25;lDown=.45;rDown=1.35} // casulo: cajado vertical
+ if(e.hurtT>0){lDown-=.45;rDown-=.45;lFwd-=.35;rFwd+=.3}                  // dano: tranco
+ if(e.dead){lDown=rDown=.35;lFwd=rFwd=-.35;lElbow=rElbow=.18}              // morte: braços caem
+ if(castK>0&&!defend){const p=castP,env=castK;
+  if(e.castIdx===0){rFwd=(p<.6?2.65:2.65-(p-.6)*5.2)*env;rDown=.25;lFwd=.95*env;lDown=.45;lElbow=.55;rElbow=.22} // Punho
+  else if(e.castIdx===1){lFwd=rFwd=-.75*env;lDown=rDown=.3;lElbow=rElbow=.14;
+   set('spine',.34*env,0,0);set('chest',.18*env,0,0)}                     // Terremoto
+  else if(e.castIdx===2){rFwd=.95*env;rElbow=.12;lFwd=1.2*env;lElbow=1.95*env;
+   set('head',.42*env,0,0);set('spine',.2*env,0,0)}                       // Cura
+  else if(e.castIdx===3){rFwd=(p<.4?-1.15:2.25)*env;rDown=.4;lFwd=1.25*env;lDown=.45;rElbow=.3} // Lança
+  else if(e.castIdx===4){ // Martelo: puxa de trás, por cima da cabeça, esmaga
+   const seg=(a,b,u)=>a+(b-a)*Math.min(1,Math.max(0,u));
+   lFwd=rFwd=p<.3?seg(-.9,-1.45,p/.3):p<.65?seg(-1.45,2.95,(p-.3)/.35):seg(2.95,.65,(p-.65)/.35);
+   lDown=rDown=.32;lElbow=rElbow=p<.65?.62:.16;
+   set('spine',(p<.3?-.24:p<.65?-.13:.42)*env,0,0);
+   set('head',(p<.65?-.24:.3)*env,0,0)}
+ }
+ set('leftUpperArm',0,lFwd,lDown);
+ set('rightUpperArm',0,-rFwd,-rDown);
+ set('leftLowerArm',0,lElbow,0);
+ set('rightLowerArm',0,-rElbow,0);
+ set('leftHand',0,.12,0);set('rightHand',0,-.18,0);
+ set('leftShoulder',0,0,.08);set('rightShoulder',0,0,-.08);
+ // Manto e pedras acompanham; conjurando, pedras giram rápido e sobem.
+ if(R.cape){R.cape.rotation.x=.06+mv*(.22+run*.2)*e.animDir+(air?.34:0);
+  R.cape.rotation.z=sw*.06*mv}
+ R.rocks.rotation.y+=dt*(castK>0?4.6:.95);
+ R.rocks.children.forEach((rock,i)=>{
+  rock.position.y=rock.userData.h+Math.sin(now*.003+i*1.7)*.12+castK*.5;
+  rock.rotation.x+=dt*1.6;rock.rotation.y+=dt*2.1});
+ // Piscar e física de cabelo/saia do próprio VRM.
+ try{
+  const blink=(now%3400)>3260?1:0;
+  if(R.vrm.expressionManager)R.vrm.expressionManager.setValue('blink',blink);
+ }catch(_){}
+ R.vrm.update(dt);
+ // Cajado acompanha a mão direita, mas continua vertical/inclinado pelo
+ // gesto em vez de girar junto com o osso da mão.
+ if(R.rightHand&&R.body){
+  R.body.updateWorldMatrix(true,true);
+  const handPos=new THREE.Vector3();
+  R.rightHand.getWorldPosition(handPos);
+  R.body.worldToLocal(handPos);
+  R.staff.position.copy(handPos);
+  R.staff.rotation.set(
+   defend?-.08:(e.castIdx===4&&e.castT>0?(castP<.65?-.75:.85):-.18-castK*.35),
+   0,.1-castK*.22+(defend?-.1:0));
+ }
+}
+preloadObaluaiyeVrm();
 function makeMage(m){
- if(m.name==='Filha de Obaluaiê')return makeObaluaiye(m);
+ if(m.name==='Filha de Obaluaiê'){
+  if(obaluaiyeVrm)return makeVrmObaluaiye(m,obaluaiyeVrm);
+  preloadObaluaiyeVrm(); // reserva procedural até o VRM chegar
+  return makeObaluaiye(m);
+ }
  let g=new THREE.Group();let body=new THREE.Group();g.add(body);
  let robeMat=new THREE.MeshLambertMaterial({color:m.color});
  let robe=new THREE.Mesh(new THREE.ConeGeometry(.65,1.7,10),robeMat);robe.position.y=.85;body.add(robe);
@@ -479,15 +759,15 @@ function groundTexture(){
  // centro: sol/terra
  x.fillStyle='rgba(255,190,90,.28)';x.beginPath();x.arc(512,512,86,0,7);x.fill();
  x.strokeStyle='rgba(120,70,25,.6)';x.lineWidth=5;x.beginPath();x.arc(512,512,86,0,7);x.stroke();
- const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;return tex;
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
 }
 function init3D(){
  scene=new THREE.Scene();scene.fog=new THREE.Fog(0xf2b98a,42,115);
  camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.35,260);
  renderer=new THREE.WebGLRenderer({antialias:true});
  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
- if(THREE.ACESFilmicToneMapping!==undefined){renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12}
- if(THREE.sRGBEncoding!==undefined)renderer.outputEncoding=THREE.sRGBEncoding;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
  $('game').appendChild(renderer.domElement);
  // céu pôr do sol em gradiente (domo com shader simples)
  const sky=new THREE.Mesh(new THREE.SphereGeometry(150,24,16),new THREE.ShaderMaterial({
@@ -1247,16 +1527,18 @@ function loop(now){
    // braço/cajado: levanta ao conjurar, balança andando
    let castP=e.castT>0?1-e.castT/(e.castDur||.45):0;let castK=e.castT>0?Math.sin(castP*Math.PI):0;
    if(e.healT>0)castK=Math.max(castK,.9);
-   if(u.rig)animateObaluaiye(e,u.rig,now,dt,castP,castK,air,speed);
+   if(u.vrmRig)animateVrmObaluaiye(e,u.vrmRig,now,dt,castP,castK,air,speed);
+   else if(u.rig)animateObaluaiye(e,u.rig,now,dt,castP,castK,air,speed);
    else{u.armPivot.rotation.z=-castK*1.5+Math.sin(e.walk)*.18*e.moveAmt;
     u.armPivot.rotation.x=-castK*.5;
     u.hat.rotation.z=.15+Math.sin(e.walk*1.3)*.07*e.moveAmt;}
    u.orb.scale.setScalar(1+Math.sin(now*.008)*.18+castK*.9);
    // escudo visível + invisibilidade
    u.shieldMesh.visible=e.shield>0;
-   if(u.rig){u.rig.cocoonMesh.visible=e.cocoon>0;
-    if(e.cocoon>0){const ck=.82+e.cocoon*.045;u.rig.cocoonMesh.scale.set(ck,ck,ck);
-     u.rig.cocoonMesh.rotation.y+=dt*1.4;u.rig.shell.material.opacity=.34+e.cocoon*.06}}
+   const cocoonRig=u.vrmRig||u.rig;
+   if(cocoonRig){cocoonRig.cocoonMesh.visible=e.cocoon>0;
+    if(e.cocoon>0){const ck=.82+e.cocoon*.045;cocoonRig.cocoonMesh.scale.set(ck,ck,ck);
+     cocoonRig.cocoonMesh.rotation.y+=dt*1.4;cocoonRig.shell.material.opacity=.34+e.cocoon*.06}}
    if(e.shield>0){u.shieldMesh.scale.setScalar(1+Math.sin(now*.01)*.06);u.shieldMesh.rotation.y+=dt*2}
    let op=e.invisT>0?.22:1;u.mats.forEach(m=>m.opacity=op);
    // morte: cai de costas
