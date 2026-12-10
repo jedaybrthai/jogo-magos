@@ -66,7 +66,7 @@ const MAGES=[
 {name:'Merlin',icon:'🔮',color:0x3355ff,skin:0xf0c8a0,desc:'Mago cerimonial<br>Arcano, runas e meteoros',abs:[['🔮','Arcano',0xaa66ff,13],['🛡️','Círculo',0x66ccff,0],['⛓️','Correntes',0xffee88,10],['💥','Explosão',0xff6622,18],['☄️','Meteoros',0xff3300,32]]},
 {name:'Nefer',icon:'☀️',color:0xffcc33,skin:0xa86632,desc:'Maga do Egito<br>Sol, areia e escaravelhos',abs:[['👁️','Hórus',0xffdd55,12],['🏜️','Areia',0xddaa55,10],['🪲','Escaravelho',0x33cc99,12],['☀️','Raio de Rá',0xffff66,17],['🌑','Anúbis',0x8844ff,30]]},
 {name:'Yara',icon:'🐆',color:0x22aa55,skin:0x8a5527,desc:'Xamã amazônica<br>Mata, onça e névoa',abs:[['🏹','Cipó',0x66dd44,12],['🐆','Onça',0xffaa22,15],['🌫️','Névoa',0xaaddcc,8],['🌧️','Chuva',0x44bbff,9],['🌳','Floresta',0x228833,30]]}];
-let training=false,scene,camera,renderer,player,npc,projectiles=[],pillars=[],particles=[],runes=[],effects=[],shake=0,keys={},yaw=0,pitch=.08,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
+let training=false,scene,camera,renderer,player,npc,projectiles=[],pillars=[],particles=[],runes=[],effects=[],shake=0,keys={},yaw=0,pitch=.02,selected=0,playing=false,round=1,wins=[0,0],last=performance.now(),joyVec={x:0,y:0},drag=null;
 const $=id=>document.getElementById(id);
 MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
 $('modeFight').onclick=()=>setMode(false);$('modeTrain').onclick=()=>setMode(true);
@@ -143,15 +143,15 @@ function makeObaluaiye(m){
    torso.add(sph(.045,i%3?black:white,Math.sin(a)*cfg[0],cfg[1]-Math.cos(a)*.16+.05,Math.cos(a)*cfg[0]*.92+.05))}});
 
  // ---- Manto de onça nas costas + ombros com franja ----
- const cape=new THREE.Group();cape.position.set(0,1.0,-.3);torso.add(cape);
- const capeMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.9,6,6),leo);
+ const cape=new THREE.Group();cape.position.set(0,1.0,-.24);torso.add(cape);
+ const capeMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.25,1.65,6,6),leo);
  const pos=capeMesh.geometry.attributes.position;
  for(let i=0;i<pos.count;i++){const px=pos.getX(i),py=pos.getY(i);
-  pos.setZ(i,-Math.abs(px)*.35-(0.95-py)*.12)}           // curva o manto
+  pos.setZ(i,-Math.abs(px)*.28-(0.825-py)*.10)}           // curva o manto
  capeMesh.geometry.computeVertexNormals();
- capeMesh.position.y=-.75;cape.add(capeMesh);
- for(let i=0;i<12;i++){const fx=-.72+i*.13;               // franja na barra do manto
-  const f=cone(.05,.3,straw,fx,-1.78,-.28);f.rotation.x=Math.PI;cape.add(f)}
+ capeMesh.position.y=-.68;cape.add(capeMesh);
+ for(let i=0;i<12;i++){const fx=-.55+i*.10;               // franja na barra do manto
+  const f=cone(.05,.3,straw,fx,-1.55,-.24);f.rotation.x=Math.PI;cape.add(f)}
  [-1,1].forEach(side=>{                                    // ombreiras de onça + franja
   const sh=sph(.3,leo,.42*side,.92,-.05,1.15,.62,1);torso.add(sh);
   for(let i=0;i<7;i++){const a=i/6*Math.PI;
@@ -202,7 +202,7 @@ function makeObaluaiye(m){
   const ear=torus(.07,.02,gold,.32*side,.14,0);ear.rotation.y=Math.PI/2;head.add(ear)}); // brinco
  head.add(sph(.07,M(0x7a3b2a),0,-.02,.3,1.25,.55,.5));     // boca
  // massa de cabelo volumosa para cima e para trás
- const hair=new THREE.Group();head.add(hair);
+ const hair=new THREE.Group();hair.scale.set(.88,.92,.88);head.add(hair);
  hair.add(sph(.42,hairM,0,.48,-.14,1.05,1.15,1.05));
  hair.add(sph(.38,hairM,-.2,.78,-.3,1,1.2,1));
  hair.add(sph(.3,hairM,.24,.66,-.28,1,1.1,1));
@@ -273,7 +273,7 @@ function makeMage(m){
 }
 function init3D(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87b7ff);scene.fog=new THREE.Fog(0x87b7ff,35,80);
- camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,200);
+ camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.35,200);
  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));$('game').appendChild(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xffffff,0x334466,1.1));
  let sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(10,20,5);scene.add(sun);
@@ -657,7 +657,7 @@ function endRound(playerWon){
 }
 function resetRound(){
  [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.rollT=e.rollCd=e.invulnT=0;e.cocoon=0;e.cocoonT=0;e.defendCd=0;e.castIdx=-1;e.crouch=false;e.crouchK=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=0;e.mesh.scale.set(1,1,1)});
- player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.08;
+ player.mesh.position.set(0,0,10);npc.mesh.position.set(0,0,-10);yaw=0;pitch=.02;
  projectiles.forEach(p=>scene.remove(p.mesh));projectiles=[];effects.forEach(f=>scene.remove(f.grp));effects=[];
 }
 function updateHud(){
@@ -803,8 +803,9 @@ function loop(now){
     scene.remove(p.mesh);projectiles.splice(i,1)}
   }
   // Câmera over-shoulder próxima (estilo HUD v2): mago grande à esquerda,
-  // enquadrado da coxa pra cima, mira central livre à direita da cabeça.
-  const camDist=2.45,shoulder=.86;
+  // da coxa/cintura pra cima, mira central livre. Distância maior que o
+  // modelo+manto+cabelo da Filha de Obaluaiê p/ câmera não entrar nela.
+  const camDist=3.85,shoulder=1.28;
   const fwdX=-Math.sin(yaw),fwdZ=-Math.cos(yaw);       // frente do mago
   const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);    // direita da câmera
   let cx=player.mesh.position.x-fwdX*camDist+rightX*shoulder;
@@ -812,7 +813,7 @@ function loop(now){
   // Não deixa a câmera entrar num pilar.
   pillars.forEach(pil=>{let dx=cx-pil.x,dz=cz-pil.z,dd=Math.hypot(dx,dz);
    if(dd<pil.r+.35&&dd>0){cx=pil.x+dx/dd*(pil.r+.35);cz=pil.z+dz/dd*(pil.r+.35)}});
-  let cy=player.mesh.position.y*.7+1.96+Math.sin(pitch)*.9;
+  let cy=player.mesh.position.y*.7+2.12+Math.sin(pitch)*.9;
   shake*=Math.pow(.0001,dt);camera.position.set(cx+(Math.random()-.5)*shake,cy+(Math.random()-.5)*shake,cz+(Math.random()-.5)*shake);
   // Olha na direção da mira (pitch>0 = olhar pra baixo), não pro mago:
   // é isso que joga o personagem pra esquerda/baixo e libera o centro.
