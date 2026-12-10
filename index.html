@@ -302,7 +302,7 @@ function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
 let fxTimer=null;
 function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
-const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — gire a mira durante o balanço para acompanhar o alvo; o ponto final é a direção ao atingir o chão','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
+const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel; mire no seu próprio pé para se lançar bem alto sem sofrer dano, e usar como movimentação','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — gire a mira durante o balanço para acompanhar o alvo; o ponto final é a direção ao atingir o chão','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
 function doRoll(){
  if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0||player.cocoon>0)return; // casulo ativo: nao rola
  cancelHeal(player,'rolou');
@@ -449,6 +449,11 @@ function updateEffects(dt){
    fx.grp.scale.y=fx.t<.55?.02:fx.t<.8?Math.sin((fx.t-.55)/.25*Math.PI/2):fx.t>1.2?Math.max(.02,1-(fx.t-1.2)/.35):1;
    if(!fx.done&&fx.t>=.72){fx.done=true;const t=fx.target;
     spawnParticles(fx.grp.position.clone().setY(.3),0xb9823e,26,3.4,.8,.16,5);
+    // Conjuradora no anel (ex.: mirou no próprio pé): sobe bem alto SEM dano,
+    // para usar o Punho como movimentação. Casulo ativo não é lançado.
+    const o=fx.owner;
+    if(o&&o!==t&&!o.dead&&o.cocoon<=0&&Math.hypot(o.mesh.position.x-fx.grp.position.x,o.mesh.position.z-fx.grp.position.z)<1.45){
+     o.vy=15;spawnParticles(o.mesh.position.clone().setY(.4),0xd8b36a,30,4,.9,.17,7);shake=Math.max(shake,.3)}
     if(Math.hypot(t.mesh.position.x-fx.grp.position.x,t.mesh.position.z-fx.grp.position.z)<1.45&&!t.dead){
      const blocked=damage(t,18,fx.owner);
      if(!blocked){t.vy=15;spawnParticles(t.mesh.position.clone().setY(.4),0xd8b36a,30,4,.9,.17,7);shake=Math.max(shake,.3)}}}}
@@ -534,9 +539,9 @@ function groundAimPoint(caster){
  else pt=caster.mesh.position.clone().add(new THREE.Vector3(-Math.sin(yaw)*16,0,-Math.cos(yaw)*16));
  pt.y=0;
  const dx=pt.x-caster.mesh.position.x,dz=pt.z-caster.mesh.position.z,d=Math.hypot(dx,dz);
- const MAX=16,MIN=2.2;
+ const MAX=16; // sem alcance mínimo: dá para mirar no próprio pé
  if(d>MAX){pt.x=caster.mesh.position.x+dx/d*MAX;pt.z=caster.mesh.position.z+dz/d*MAX}
- else if(d<MIN&&d>0){pt.x=caster.mesh.position.x+dx/d*MIN;pt.z=caster.mesh.position.z+dz/d*MIN}
+ else if(d<=1.6){pt.x=caster.mesh.position.x;pt.z=caster.mesh.position.z} // mira bem para baixo = no pé dela
  const ad=Math.hypot(pt.x,pt.z);if(ad>16.2){pt.x*=16.2/ad;pt.z*=16.2/ad}
  return pt;
 }
