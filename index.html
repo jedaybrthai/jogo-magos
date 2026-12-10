@@ -21,7 +21,6 @@ h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
 .fill{height:100%;transition:width .15s}.hp{background:linear-gradient(90deg,#2e5,#8f8)}.mana{background:linear-gradient(90deg,#25f,#6df)}
 #score{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#000a;padding:8px 16px;border-radius:99px;font-weight:900}
 #cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;text-shadow:0 0 8px #000}
-#msg{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(24px,6vw,52px);font-weight:900;text-shadow:0 4px 16px #000}
 #abilities{position:absolute;right:10px;bottom:92px;display:grid;grid-template-columns:repeat(3,58px);gap:8px;pointer-events:auto}
 .ab{touch-action:none;height:58px;border-radius:16px;border:3px solid #fff7;background:#111c;color:#fff;font-size:24px;position:relative}
 .ab small{display:block;font-size:9px;font-weight:800}.ab.sel{border-color:#ffdf4d;box-shadow:0 0 16px #ffdf4d}.ab.cd{opacity:.35}
@@ -32,7 +31,6 @@ h1{margin:0 0 6px;font-size:clamp(28px,6vw,54px);text-shadow:0 4px 20px #7cf}
 .modeRow{display:flex;gap:10px;margin:14px 0 4px;flex-wrap:wrap;justify-content:center}
 .modeBtn{border:3px solid #fff7;background:#111c;color:#fff;border-radius:99px;padding:10px 18px;font-weight:900;cursor:pointer;font-size:15px}
 .modeBtn.sel{border-color:#ffdf4d;background:#5a4300;box-shadow:0 0 14px #ffdf4d}
-#fx{position:absolute;top:58px;left:50%;transform:translateX(-50%);background:#000c;border:2px solid #ffdf4d;color:#fff;padding:8px 16px;border-radius:14px;font-weight:800;font-size:clamp(13px,2.6vw,19px);text-align:center;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none}
 #roll{touch-action:none;position:absolute;right:196px;bottom:14px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#231a4dcc;color:#fff;font-weight:900;pointer-events:auto;font-size:12px}
 #crouch{touch-action:none;position:absolute;right:196px;bottom:88px;width:64px;height:64px;border-radius:50%;border:3px solid #fff8;background:#123c;color:#fff;font-weight:900;pointer-events:auto;font-size:11px}
 #crouch.on{background:#ffcf3f;color:#000}
@@ -49,8 +47,7 @@ button.big{background:#ffcf3f;border:0;padding:14px 28px;border-radius:99px;font
 <div id="hud">
  <div class="barwrap" id="playerBars"><div class="name" id="pName"></div><div class="bar"><div class="fill hp" id="pHp"></div></div><div class="bar"><div class="fill mana" id="pMana"></div></div></div>
  <div class="barwrap" id="npcBars"><div class="name" id="nName"></div><div class="bar"><div class="fill hp" id="nHp"></div></div><div class="bar"><div class="fill mana" id="nMana"></div></div></div>
- <div id="score">0 × 0</div><div id="cross">＋</div><div id="msg"></div>
- <div id="fx"></div>
+ <div id="score">0 × 0</div><div id="cross">＋</div>
  <div id="joyBase"></div><div id="joyStick"></div>
  <div id="abilities"></div><button id="defend" data-act="defend">DEFENDER</button><button id="crouch" data-act="crouch">AGACHAR</button><button id="roll" data-act="roll">ROLAR</button><button id="jump" data-act="jump">PULAR</button><button id="fire" data-act="fire">DISPARAR</button>
 </div>
@@ -76,7 +73,7 @@ const $=id=>document.getElementById(id);
 MAGES.forEach((m,i)=>{let d=document.createElement('div');d.className='card';d.innerHTML=`<div class="face">${m.icon}</div><b>${m.name}</b><span>${m.desc}</span>`;d.onclick=()=>start(i);$('cards').appendChild(d)});
 $('modeFight').onclick=()=>setMode(false);$('modeTrain').onclick=()=>setMode(true);
 function setMode(t){training=t;$('modeFight').classList.toggle('sel',!t);$('modeTrain').classList.toggle('sel',t);
- $('modeDesc').textContent=t?'Boneco imóvel que não ataca nem desvia. Teste cada magia e veja o efeito escrito na tela.':'O computador escolhe outro mago e luta contra você.'}
+ $('modeDesc').textContent=t?'Boneco imóvel que não ataca nem desvia. Teste cada magia nele.':'O computador escolhe outro mago e luta contra você.'}
 
 // ===== Filha de Obaluaiê: modelo elaborado articulado =====
 // Aproximação jogável da arte aprovada dentro do navegador mobile:
@@ -454,7 +451,6 @@ function preloadObaluaiyeVrm(){
  }).catch(err=>{
   obaluaiyeVrmFailed=true;
   console.warn('VRM da Filha de Obaluaiê não carregou; usando modelo reserva.',err);
-  if(player&&player.mage.name==='Filha de Obaluaiê')showMsg('Modelo VRoid não carregou; usando reserva.');
   return null;
  });
  return obaluaiyeVrmPromise;
@@ -626,51 +622,62 @@ function applyMocapCast(e,R,castP,castK){
  if(R.bones.hips)R.bones.hips.position.y+=(A[80]+(B[80]-A[80])*f)*w;
 }
 function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
- const B=R.bones,rest=R.rest,w=e.walk,mv=e.moveAmt,sw=Math.sin(w),cw=Math.cos(w);
- const run=Math.min(1,Math.max(0,((speed||0)-3.2)/4.2));
- const stride=(.62+run*.38)*mv,crouch=e.crouchK,
-  tuck=e.rollT>0?Math.pow(Math.sin(Math.min(1,Math.max(0,1-e.rollT/.42))*Math.PI),.7):0; // encolhe suave no rolamento
+ const B=R.bones,rest=R.rest,w=e.walk;
+ // gaitAmt/gaitSpeed são suavizados no loop (acelera/freia sem tranco);
+ // mv é a intensidade do ciclo, run mistura andar->correr pela velocidade.
+ const mv=(e.gaitAmt==null?e.moveAmt:e.gaitAmt)*(air?.35:1);
+ const gs=e.gaitSpeed==null?(speed||0):e.gaitSpeed;
+ const run=Math.min(1,Math.max(0,(gs-3.1)/3.4));
+ const runE=run*run*(3-2*run); // smoothstep: transição andar/correr
+ const sw=Math.sin(w),cw=Math.cos(w),sw2=Math.sin(w*2),cw2=Math.cos(w*2);
+ const stride=(.5+runE*.48)*mv,crouch=e.crouchK,
+  tuck=e.rollT>0?Math.pow(Math.sin(Math.min(1,Math.max(0,1-e.rollT/.42))*Math.PI),.7):0;
  const defend=e.cocoon>0?1:0;
  const set=(name,x,y,z)=>{
   const node=B[name];if(!node||!rest[name])return;
   node.rotation.set(rest[name].rot.x+(x||0),rest[name].rot.y+(y||0),rest[name].rot.z+(z||0));
  };
- // Quadril: balanço do passo, respiração, agachar e recolher no rolamento.
+ // Pulso suave centrado numa fase do ciclo (0..1): joelho dobra no balanço
+ // da perna e estica antes do apoio; tornozelo empurra no fim do apoio.
+ const pulse=(ph,center,width)=>{let d=Math.atan2(Math.sin(ph-center),Math.cos(ph-center));return Math.exp(-(d*d)/(2*width*width))};
+ const kneeL=pulse(w,-.55,.62),kneeR=pulse(w+Math.PI,-.55,.62);
+ const pushL=pulse(w,-2.15,.5),pushR=pulse(w+Math.PI,-2.15,.5);
+ const landL=pulse(w,1.35,.42),landR=pulse(w+Math.PI,1.35,.42);
+ // Quadril: sobe na fase de voo/passo, desce no apoio (2x por ciclo),
+ // balança lateral p/ perna de apoio e gira contra os ombros.
  if(B.hips&&rest.hips){
   B.hips.position.copy(rest.hips.pos);
-  B.hips.position.y+=Math.abs(Math.sin(w))*.035*mv+Math.sin(now*.0022)*.008
-   -crouch*.32-tuck*.3+(air?.03:0);
-  B.hips.position.x+=sw*.025*mv;
+  B.hips.position.y+=(-.018+Math.abs(Math.sin(w))*(.028+runE*.045))*mv
+   +Math.sin(now*.0022)*.008*(1-mv)-crouch*.32-tuck*.3+(air?.03:0);
+  B.hips.position.x+=sw*(.02+runE*.018)*mv;
+  B.hips.position.z+=cw2*.012*mv*e.animDir;
  }
- // Agachamento natural: quadril desce 0,32 com coxa 1,05/joelho -1,70
- // (conta fecha com os comprimentos da perna: pés ficam no chão) e
- // tronco inclina pouco, cabeça olhando p/ frente. Rolando, encolhe
- // em bola: quadril p/ perto do pivô e tronco/cabeça dobrados p/ frente.
- // Frente do modelo é +Z: inclinar tronco/cabeça p/ frente é
- // rotation.x NEGATIVO nos ossos normalizados deste VRM0.
- set('hips',-(mv*.06*e.animDir+crouch*.18+tuck*.45),sw*.1*mv,cw*.05*mv);
- set('spine',-(mv*(.05+run*.1)*e.animDir+crouch*.16+tuck*.4+defend*.12),-sw*.09*mv,-cw*.03*mv);
- set('chest',-(crouch*.08+tuck*.3+defend*.1),-sw*.07*mv,0);
- set('upperChest',-tuck*.15,0,0);
- set('neck',-(-crouch*.04+tuck*.2+defend*.16),sw*.04*mv,0);
- set('head',-(Math.sin(now*.0022)*.03-crouch*.02+tuck*.25+defend*.22-(air?.07:0)),-sw*.06*mv,0);
- // Pernas (medido no .vrm, frente +Z): coxa p/ frente é rotation.x
- // POSITIVO; joelho dobra a canela p/ trás com rotation.x NEGATIVO.
- // Agachada: quadril -0,32 + coxa 1,05 + joelho -1,70 + tornozelo
- // 0,65 põe joelhos à frente (z +0,33) e pés/toes no chão.
- set('leftUpperLeg',sw*stride+crouch*1.05+(air?.65:0)+tuck*1.5+defend*.1,0,-.04-crouch*.1-defend*.1);
- set('rightUpperLeg',-sw*stride+crouch*1.05+(air?.3:0)+tuck*1.5-defend*.1,0,.04+crouch*.1+defend*.1);
- set('leftLowerLeg',-(Math.max(0,cw)*(.85+run*.5)*mv+crouch*1.7+(air?.95:0)+tuck*2.05+defend*.16),0,0);
- set('rightLowerLeg',-(Math.max(0,-cw)*(.85+run*.5)*mv+crouch*1.7+(air?.55:0)+tuck*2.05+defend*.16),0,0);
- set('leftFoot',-sw*.35*mv+crouch*.65+(air?.45:0)+tuck*.7,0,0);
- set('rightFoot',sw*.35*mv+crouch*.65+(air?.25:0)+tuck*.7,0,0);
+ // Tronco inclina p/ frente conforme velocidade; ombros contra-rotacionam
+ // o quadril; cabeça compensa p/ ficar estável olhando p/ frente.
+ const lean=(.035+runE*.16)*mv*e.animDir;
+ set('hips',-(lean*.45+crouch*.18+tuck*.45),sw*(.13+runE*.09)*mv,cw*(.045+runE*.035)*mv);
+ set('spine',-(lean*.75+crouch*.16+tuck*.4+defend*.12),-sw*(.12+runE*.1)*mv,-cw*.035*mv);
+ set('chest',-(lean*.55+crouch*.08+tuck*.3+defend*.1),-sw*(.1+runE*.09)*mv,cw*.025*mv);
+ set('upperChest',-(lean*.3+tuck*.15),-sw*.06*mv,0);
+ set('neck',-(-lean*.55-crouch*.04+tuck*.2+defend*.16),sw*.05*mv,-cw*.02*mv);
+ set('head',-(Math.sin(now*.0022)*.03*(1-mv)-lean*.45-crouch*.02+tuck*.25+defend*.22-(air?.07:0)),-sw*.035*mv,cw*.015*mv);
+ // Pernas: coxa oscila ampla; joelho sobe alto no balanço (mais correndo),
+ // quase estica no apoio; tornozelo absorve pouso e empurra na saída.
+ // Agachamento mantém a conta que põe os pés no chão.
+ const kneeAmp=(.62+runE*.78)*mv,kneeBase=(.06+runE*.1)*mv;
+ set('leftUpperLeg',sw*stride+landL*.06*mv+crouch*1.05+(air?.65:0)+tuck*1.5+defend*.1,0,-.035-crouch*.1-defend*.1);
+ set('rightUpperLeg',-sw*stride+landR*.06*mv+crouch*1.05+(air?.3:0)+tuck*1.5-defend*.1,0,.035+crouch*.1+defend*.1);
+ set('leftLowerLeg',-(kneeBase+kneeL*kneeAmp+landL*.18*mv+crouch*1.7+(air?.95:0)+tuck*2.05+defend*.16),0,0);
+ set('rightLowerLeg',-(kneeBase+kneeR*kneeAmp+landR*.18*mv+crouch*1.7+(air?.55:0)+tuck*2.05+defend*.16),0,0);
+ set('leftFoot',(-sw*.22+pushL*.55-landL*.28)*mv+crouch*.65+(air?.45:0)+tuck*.7,0,0);
+ set('rightFoot',(sw*.22+pushR*.55-landR*.28)*mv+crouch*.65+(air?.25:0)+tuck*.7,0,0);
  // Braços: abaixar do T-pose é z positivo à esquerda, negativo à direita;
  // mão p/ frente é y negativo à esquerda, positivo à direita (medido).
- let lDown=1.18-sw*(.28+run*.2)*mv,lFwd=.18-sw*(.35+run*.25)*mv,lElbow=.42+Math.max(0,-sw)*.45*mv;
+ let lDown=1.16-sw*(.16+runE*.12)*mv,lFwd=.16-sw*(.42+runE*.38)*mv,lElbow=(.38+runE*.5)*mv+.18+Math.max(0,-cw)*(.25+runE*.3)*mv;
  // Braço direito carrega o cajado: balança na mesma fase da passada
  // (mão p/ frente quando sw>0, oposta à perna direita), mais amplo correndo, p/ o cajado
  // acompanhar o corpo em vez de ficar reto e parado.
- let rDown=1.12+sw*(.3+run*.2)*mv,rFwd=.48+sw*(.42+run*.3)*mv,rElbow=.58+Math.max(0,sw)*(.38+run*.22)*mv;
+ let rDown=1.1+sw*(.18+runE*.12)*mv,rFwd=.44+sw*(.46+runE*.36)*mv,rElbow=(.5+runE*.42)*mv+.24+Math.max(0,cw)*(.22+runE*.26)*mv;
  let lSide=0,rSide=0;
  if(air){lDown=rDown=.55;lFwd=rFwd=.75;lElbow=rElbow=.35}                 // pulo: braços abertos
  if(crouch>.4){lFwd=.85;rFwd=1.0;lElbow=.95;rElbow=.72;lDown=rDown=.95}    // agachada: cajado à frente
@@ -699,7 +706,7 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
  set('leftLowerArm',0,-lElbow,0);
  set('rightLowerArm',0,rElbow,0);
  set('leftHand',0,-.12,0);set('rightHand',0,.18,0);
- set('leftShoulder',0,0,.08);set('rightShoulder',0,0,-.08);
+ set('leftShoulder',0,sw*.08*mv,.08-cw*.05*mv);set('rightShoulder',0,-sw*.08*mv,-.08-cw*.05*mv);
  // Dedos: flexão é rotation.z positivo à esquerda e negativo à direita
  // (palma p/ baixo no T-pose; medido no VRM). Direita fecha em garra
  // ao redor do cabo do cajado; esquerda fica natural, levemente fechada.
@@ -751,12 +758,12 @@ function animateVrmObaluaiye(e,R,now,dt,castP,castK,air,speed){
   R.body.worldToLocal(handPos);
   R.staff.position.copy(handPos);
   const gait=mv*(1-crouch)*(1-tuck);
-  let staffX=-.14-sw*(.34+run*.24)*gait       // balanço da passada/corrida
+  let staffX=-.14-Math.sin(w-.55)*(.36+runE*.3)*gait       // balanço da passada/corrida
    +Math.sin(now*.0022)*.03                    // respiração parada
    +crouch*.38                                 // agachada: cajado à frente
    +tuck*.85                                   // rolando: recolhido diagonal
    -(air?.42:0);                               // pulo: cajado atrasa p/ trás
-  let staffZ=.12+cw*(.14+run*.1)*gait          // balanço lateral do passo
+  let staffZ=.12+Math.cos(w-.55)*(.13+runE*.1)*gait          // balanço lateral do passo
    +crouch*.08+tuck*.45+(air?.22:0);
   if(defend){staffX=-.06;staffZ=.02}           // casulo: vertical plantado
   else if(castK>0){const p=castP,env=castK;    // gesto de cada magia
@@ -911,7 +918,7 @@ function init3D(){
  dust.name='ambientDust';scene.add(dust);
  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 }
-function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);const faceA=z>0?Math.PI:0;mesh.rotation.y=faceA;scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1,bindT:0,slowT:0,blindT:0,invisT:0,poisonT:0,markT:0,spinT:0,spinA:0,castT:0,hurtT:0,dead:false,deadT:0,walk:0,moveAmt:0,faceA,castFaceA:faceA,animDir:1,push:{x:0,z:0},prevX:x,prevZ:z,squash:0,rollT:0,rollCd:0,rollDir:{x:0,z:0},crouch:false,crouchK:0,invulnT:0,cocoon:0,cocoonT:0,defendCd:0,castIdx:-1,castDur:.45,healT:0,healFxT:0}}
+function entity(mage,x,z){let mesh=makeMage(mage);mesh.position.set(x,0,z);const faceA=z>0?Math.PI:0;mesh.rotation.y=faceA;scene.add(mesh);return{mage,mesh,hp:100,mana:100,vy:0,shield:0,cds:[0,0,0,0,0],aiT:0,strafe:1,bindT:0,slowT:0,blindT:0,invisT:0,poisonT:0,markT:0,spinT:0,spinA:0,castT:0,hurtT:0,dead:false,deadT:0,walk:0,moveAmt:0,gaitAmt:0,gaitSpeed:0,faceA,castFaceA:faceA,animDir:1,push:{x:0,z:0},prevX:x,prevZ:z,squash:0,rollT:0,rollCd:0,rollDir:{x:0,z:0},crouch:false,crouchK:0,invulnT:0,cocoon:0,cocoonT:0,defendCd:0,castIdx:-1,castDur:.45,healT:0,healFxT:0}}
 // ===== Direção do corpo =====
 // A câmera/mira continua livre em 360°, mas o corpo NÃO fica preso de
 // frente para a mira: andando/correndo ele vira para a direção real do
@@ -946,8 +953,6 @@ function start(i){
  $('pName').textContent=MAGES[i].icon+' '+MAGES[i].name;
  $('nName').textContent=training?'🎯 Boneco de treino ('+MAGES[j].name+')':MAGES[j].icon+' '+MAGES[j].name+' (NPC)';
  $('select').style.display='none';$('hud').style.display='block';buildAbilities();playing=true;
- showMsg(training?'🎯 TREINO — teste as magias no boneco!':'ROUND 1 — LUTEM!');
- if(training)showFx('Boneco imóvel: ele não ataca nem desvia. Dispare uma magia!');
  requestAnimationFrame(loop);
 }
 function buildAbilities(){
@@ -955,10 +960,6 @@ function buildAbilities(){
  player.mage.abs.forEach((a,i)=>{let b=document.createElement('button');b.className='ab'+(i===selected?' sel':'');b.id='ab'+i;b.innerHTML=a[0]+'<small>'+a[1]+'</small>';b.dataset.act='ab';b.dataset.idx=i;$('abilities').appendChild(b)});
 }
 function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>b.classList.toggle('sel',j===i))}
-function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
-let fxTimer=null;
-function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
-const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel; mire no seu próprio pé para se lançar bem alto sem sofrer dano, e usar como movimentação','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — gire a mira durante o balanço para acompanhar o alvo; o ponto final é a direção ao atingir o chão','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
 function doRoll(){
  if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0||player.cocoon>0)return; // casulo ativo: nao rola
  cancelHeal(player,'rolou');
@@ -1170,13 +1171,12 @@ function doDefend(e){
  if(!e||e.dead||e.bindT>0)return;
  if(e.cocoon>0){e.cocoon=0;e.cocoonT=0;   // apertar de novo desfaz o casulo
   spawnParticles(e.mesh.position.clone().setY(1.2),0xc9a15e,20,3,.6,.15,3);
-  if(e===player&&training)showFx('Casulo desfeito.');return}
- if(e.defendCd>0){if(e===player)showMsg('Defesa recarregando!');return}
+  return}
+ if(e.defendCd>0)return;
  if(e.mage.name==='Filha de Obaluaiê'){
-  if(e.mesh.position.y>0.05||e.rollT>0){if(e===player)showMsg('Defenda parada, no chão!');return}
+  if(e.mesh.position.y>0.05||e.rollT>0)return;
   e.cocoon=5;e.cocoonT=8;e.defendCd=7;e.rollT=0;e.crouch=false;e.push={x:0,z:0};e.vy=0;
   spawnParticles(e.mesh.position.clone().setY(.5),0xc9a15e,36,3.6,.9,.17,5);
-  if(e===player)showFx('🛡️ Casulo de areia: aguenta 5 danos, mas você fica parada — não anda, pula nem rola. Aperte DEFENDER de novo para desfazer.');
  }else{e.shield=Math.max(e.shield,2.5);e.defendCd=5;
   spawnParticles(e.mesh.position.clone().setY(1.4),0x66ccff,18,2.5,.7,.13,3)}
 }
@@ -1204,20 +1204,18 @@ function groundAimPoint(caster){
 function cancelHeal(e,why){
  if(!e||e.healT<=0)return;
  e.healT=0;e.healFxT=0;if(e.castIdx===2)e.castT=0;
- if(e===player)showFx('🌿 Cura interrompida'+(why?': '+why:'')+'. Fique parada com o cajado fincado.');
 }
 function name0(caster,idx){return caster.mage.abs[idx][1]}
 function cast(caster,target,idx,dir,aimPoint){
  let a=caster.mage.abs[idx];let cost=idx===4?55:16+idx*4;let cd=idx===4?12:1.2+idx*.8;
  if(caster.mana<cost||caster.cds[idx]>0||caster.bindT>0||caster.dead||caster.cocoon>0)return false;
  if(name0(caster,idx)==='Cura da Terra'&&((caster===player&&playerTryingMove())||caster.rollT>0||caster.mesh.position.y>0.05)){
-  if(caster===player)showMsg('Pare para curar!');return false}
+  return false}
  if(caster.healT>0&&name0(caster,idx)!=='Cura da Terra')cancelHeal(caster,'conjurou outra magia');
  caster.mana-=cost;caster.cds[idx]=cd;caster.castIdx=idx;caster.castDur=name0(caster,idx)==='Cura da Terra'?1.6:name0(caster,idx)==='Martelo de Pedra'?1.15:idx===4?.85:.6;caster.castT=caster.castDur;
  if(dir&&Math.hypot(dir.x,dir.z)>.01)caster.castFaceA=Math.atan2(dir.x,dir.z); // corpo vira p/ mira ao conjurar
  caster.mesh.userData.orb.material.color.setHex(a[2]);
  let name=a[1];
- if(caster===player&&training)showFx(a[0]+' '+name+': '+(FX_TEXT[name]||'magia lançada'));
  // Magias da Filha de Obaluaiê (terra, sem bolinha genérica)
  if(name==='Punho da Terra'){spawnColumn(caster,target,aimPoint);shake=Math.max(shake,.2);return true}
  if(name==='Terremoto'){spawnQuake(caster);shake=Math.max(shake,.45);
@@ -1267,7 +1265,7 @@ function fire(){
  let aim=camera.position.clone().addScaledVector(look,18);
  let origin=player.mesh.position.clone();origin.y+=2;
  let dir=aim.sub(origin).normalize();
- if(!cast(player,npc,selected,dir,groundAimPoint(player)))showMsg('Sem mana ou recarregando!');
+ cast(player,npc,selected,dir,groundAimPoint(player));
 }
 function jump(e){if(e.mesh.position.y===0&&e.bindT<=0&&e.cocoon<=0&&!e.dead){cancelHeal(e,'pulou');e.vy=7;e.squash=-.35}}
 // ===== Sistema de toque reescrito do zero =====
@@ -1358,16 +1356,14 @@ function damage(e,amt,src){
  if(e.cocoon>0){e.cocoon--;e.hurtT=.2;
   spawnParticles(e.mesh.position.clone().setY(1.3),0xc9a15e,22,4,.7,.16,4);
   shake=Math.max(shake,.14);
-  if(e.cocoon<=0){e.cocoonT=0;spawnParticles(e.mesh.position.clone().setY(1.2),0xa67c3e,44,6,1,.19,6);
-   if(e===player)showFx('💥 Casulo de areia quebrou! Role para esquivar do resto.')}
-  else if(e===player)showFx('🛡️ Casulo aguentou! Restam '+e.cocoon+' danos.');
+  if(e.cocoon<=0){e.cocoonT=0;spawnParticles(e.mesh.position.clone().setY(1.2),0xa67c3e,44,6,1,.19,6)}
   updateHud();return true}
  if(e.shield>0)amt*=.25;
  if(e.markT>0){amt*=1.35;e.markT=0}
  e.hp=Math.max(0,e.hp-amt);e.hurtT=.28;
  spawnParticles(e.mesh.position.clone().setY(1.5),0xff5544,14,4,.55,.13,4);
  if(e===player)shake=Math.max(shake,.22);else shake=Math.max(shake,.1);
- if(training&&e===npc){if(e.hp<=0){e.hp=100;showFx('Boneco caiu e voltou com vida cheia. Continue testando!')}return}
+ if(training&&e===npc){if(e.hp<=0){e.hp=100;}return}
  if(e.hp<=0){e.dead=true;spawnParticles(e.mesh.position.clone().setY(1.2),0xffffff,36,5,1,.16,5);endRound(e===npc)}
  return false;
 }
@@ -1398,8 +1394,8 @@ function endRound(playerWon){
   $('endText').textContent=`Placar final: ${wins[0]} × ${wins[1]} — ${playerWon?'Você venceu o duelo de magos!':'O NPC venceu. Tente a revanche!'}`;
   return;
  }
- round++;showMsg(playerWon?'🏆 Você venceu o round!':'💀 NPC venceu o round!');
- setTimeout(()=>{resetRound();playing=true;showMsg('ROUND '+round+' — LUTEM!')},1800);
+ round++;
+ setTimeout(()=>{resetRound();playing=true},1800);
 }
 function resetRound(){
  [player,npc].forEach(e=>{e.hp=100;e.mana=100;e.shield=0;e.cds=[0,0,0,0,0];e.bindT=e.slowT=e.blindT=e.invisT=e.poisonT=e.markT=e.spinT=e.castT=e.hurtT=0;e.dead=false;e.deadT=0;e.rollT=e.rollCd=e.invulnT=0;e.cocoon=0;e.cocoonT=0;e.defendCd=0;e.castIdx=-1;e.healT=0;e.healFxT=0;e.crouch=false;e.crouchK=0;e.push={x:0,z:0};e.mesh.userData.body.rotation.set(0,0,0);e.mesh.userData.body.position.y=e.mesh.userData.body.userData.baseY||0;e.mesh.scale.set(1,1,1)});
@@ -1542,7 +1538,7 @@ function loop(now){
     if(e.rollT>0||e.mesh.position.y>0.05||e.vy>0)cancelHeal(e,e.rollT>0?'rolou':'pulou');
     else{e.healT-=dt;e.hp=Math.min(100,e.hp+15*dt);e.healFxT-=dt;
      if(e.healFxT<=0){e.healFxT=.18;spawnParticles(e.mesh.position.clone().setY(.3),0x9acd5a,6,1.1,.8,.13,4)}
-     if(e.healT<=0){e.healT=0;if(e===player&&training)showFx('🌿 Cura completa: +24 de vida, parada com o cajado fincado.')}}}
+     if(e.healT<=0)e.healT=0}}
    if(e.cocoon>0){e.cocoonT-=dt;if(e.cocoonT<=0){e.cocoon=0;spawnParticles(e.mesh.position.clone().setY(1.2),0xc9a15e,24,3.5,.7,.15,4)}}
    e.crouchK+=((e.crouch&&e.mesh.position.y===0?1:0)-e.crouchK)*Math.min(1,dt*10);
    if(e.spinT>0){e.spinT-=dt;e.spinA+=dt*14}else e.spinA*=Math.pow(.001,dt);
@@ -1555,24 +1551,32 @@ function loop(now){
    let dx=e.mesh.position.x-e.prevX,dz=e.mesh.position.z-e.prevZ;
    e.prevX=e.mesh.position.x;e.prevZ=e.mesh.position.z;
    let speed=dt>0?Math.hypot(dx,dz)/dt:0;
-   e.moveAmt+=((speed>0.6?1:0)-e.moveAmt)*Math.min(1,dt*8);
+   // Locomoção suavizada: acelera/freia em ~0,35s (sem tranco nem
+   // deslize brusco); fase avança pelo comprimento da passada p/
+   // o pé de apoio acompanhar o chão em vez de patinar.
+   const gaitTarget=(e.rollT>0||e.cocoon>0||e.dead)?0:Math.min(1,Math.max(0,(speed-.25)/6.2));
+   e.gaitAmt+=(gaitTarget-e.gaitAmt)*Math.min(1,dt*(gaitTarget>e.gaitAmt?5.2:4.2));
+   if(e.gaitAmt<.003)e.gaitAmt=0;
+   e.gaitSpeed+=(Math.min(speed,8)-e.gaitSpeed)*Math.min(1,dt*5);
+   e.moveAmt=e.gaitAmt;
    // Pernas/braços acompanham a direção real: o passo avança quando o
    // deslocamento é p/ frente do corpo e inverte se ele recua virado p/
    // mira (ex.: conjurando andando p/ trás), em vez de "moonwalk".
    let fwdDot=speed>0.6&&dt>0?(dx*Math.sin(e.faceA)+dz*Math.cos(e.faceA))/(speed*dt):1;
    e.animDir+=(Math.max(-1,Math.min(1,fwdDot))-e.animDir)*Math.min(1,dt*10);
-   e.walk+=dt*(4+speed*1.4)*e.animDir;
+   const strideLen=1.55+Math.min(1,Math.max(0,(e.gaitSpeed-3.1)/3.4))*1.25; // m por ciclo
+    e.walk+=dt*(e.gaitAmt>0?(2*Math.PI*Math.max(e.gaitSpeed,.6)/strideLen)*Math.min(1,e.gaitAmt*1.6):0)*e.animDir;
    let u=e.mesh.userData,body=u.body;
    e.squash*=Math.pow(.0005,dt);
    let air=e.mesh.position.y>0.05;
-   let bob=e.moveAmt*Math.abs(Math.sin(e.walk))*.14+Math.sin(now*.0022)*.025; // andar + respiração
+   let bob=(e.mesh.userData.vrmRig?e.moveAmt*Math.abs(Math.sin(e.walk))*.025:e.moveAmt*Math.abs(Math.sin(e.walk))*.14)+Math.sin(now*.0022)*.025; // andar + respiração
    const isVrm=!!u.vrmRig,baseY=body.userData.baseY||0;
    // VRM: agachar/encolher é só nos ossos e o rolamento gira no pivô
    // central. O agachamento genérico (descer+inclinar+amassar escala)
    // por cima afundava e amassava ela dentro da terra.
    body.position.y=baseY+bob-(isVrm?0:e.crouchK*.45)+(e.rollT>0&&!isVrm?.25:0);
-   body.rotation.z=Math.sin(e.walk)*.09*e.moveAmt+(e.hurtT>0?Math.sin(now*.09)*.14:0); // balanço + tranco
-   body.rotation.x=e.moveAmt*.13*e.animDir+(air?-.18:0)+(e.hurtT>0?-.22:0)+(isVrm?0:e.crouchK*.55)+(e.rollT>0?(0.42-e.rollT)/0.42*Math.PI*2:0); // inclina p/ direção do passo/agacha/rola
+   body.rotation.z=Math.sin(e.walk)*(e.mesh.userData.vrmRig?.025:.09)*e.moveAmt+(e.hurtT>0?Math.sin(now*.09)*.14:0); // balanço + tranco
+   body.rotation.x=e.moveAmt*(e.mesh.userData.vrmRig?.02:.13)*e.animDir+(air?-.18:0)+(e.hurtT>0?-.22:0)+(isVrm?0:e.crouchK*.55)+(e.rollT>0?(0.42-e.rollT)/0.42*Math.PI*2:0); // inclina p/ direção do passo/agacha/rola
    body.rotation.y=e.spinA;
    let sy=(1-e.squash*.35+(air?.12:0))*(isVrm?1:1-e.crouchK*.38),sxz=1+e.squash*.25+(isVrm?0:e.crouchK*.12);
    body.scale.set(sxz,sy,sxz); // agacha no pulo/pouso, estica no ar
