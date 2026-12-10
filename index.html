@@ -302,7 +302,7 @@ function selectAb(i){selected=i;document.querySelectorAll('.ab').forEach((b,j)=>
 function showMsg(t){$('msg').textContent=t;setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},1800)}
 let fxTimer=null;
 function showFx(t){const el=$('fx');el.textContent=t;el.style.opacity=1;clearTimeout(fxTimer);fxTimer=setTimeout(()=>el.style.opacity=0,3400)}
-const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA: cai onde você mirar no chão; role para sair do anel','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
+const FX_TEXT={'Punho da Terra':'sai onde você mirar no chão e joga bem alto quem estiver no anel','Terremoto':'dano em área em volta dela, chão treme e empurra','Cura da Terra':'parada, cajado fincado: cura 24 em 1,6s; andar/rolar/pular interrompe','Lança de Pedra':'estaca de rocha rápida, projétil principal','Martelo de Pedra':'SUPREMA corpo a corpo: ela puxa o martelo de trás, por cima da cabeça, e esmaga a 4,5 passos à frente — posicione-se na distância certa','Xangô':'raio direto, dano alto','Iemanjá':'onda empurrou o alvo para trás','Iansã':'furacão girou e empurrou o alvo','Ossaim':'raízes prenderam o alvo por 1,8s','Ancestrais':'suprema: vários projéteis + cura em você','Arcano':'projétil persegue o alvo','Círculo':'escudo: dano recebido cai para 25% por 4s','Correntes':'prendeu o alvo por 1,8s','Explosão':'dano em área, acerta mesmo errando por pouco','Meteoros':'suprema: chuva de projéteis com dano em área','Hórus':'marcou o alvo: próximo dano +35%','Areia':'cegou e desacelerou o alvo por 2,6s','Escaravelho':'persegue o alvo','Raio de Rá':'projétil muito rápido, dano alto','Anúbis':'suprema: puxou o alvo para perto de você','Cipó':'prendeu 1,8s e envenenou aos poucos','Onça':'você avançou rápido para frente','Névoa':'você ficou invisível por 3,5s','Chuva':'curou você em 18 de vida','Floresta':'suprema: prendeu o alvo por 2,4s'};
 function doRoll(){
  if(!playing||!player||player.dead||player.bindT>0||player.rollCd>0)return;
  cancelHeal(player,'rolou');
@@ -381,21 +381,47 @@ function spawnColumn(caster,target,point){
  groundRing(pt,0xd8a84e,1.45,.62);
  spawnParticles(new THREE.Vector3(pt.x,.3,pt.z),0xb9823e,16,2.4,.6,.14,3);
 }
-function spawnHammer(caster,target,point){
- const grp=new THREE.Group();
- const handle=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,3.6,9),
-  new THREE.MeshLambertMaterial({color:0x6b4423}));
- handle.position.y=1.9;handle.rotation.z=.35;grp.add(handle);
+// Suprema corpo a corpo: ela puxa o martelo de terra de trás dela com o
+// gesto do cajado; o martelo passa por cima da cabeça e esmaga SEMPRE a
+// distância fixa à frente (HAMMER_DIST), na direção da mira. Não cai do céu
+// nem aparece em qualquer lugar: acertar exige se posicionar na distância.
+const HAMMER_DIST=4.5,HAMMER_RADIUS=2.8,HAMMER_IMPACT_T=1.05;
+function spawnHammer(caster,target,dir){
+ const d=(dir?dir.clone():new THREE.Vector3(0,0,-1));d.y=0;
+ if(d.lengthSq()<.001)d.set(0,0,-1);d.normalize();
+ const origin=caster.mesh.position.clone();origin.y=0;
+ const impact=origin.clone().addScaledVector(d,HAMMER_DIST);
+ const grp=new THREE.Group();           // origem nela; +Z local = frente
+ grp.position.copy(origin);grp.rotation.y=Math.atan2(d.x,d.z);
+ const hammer=new THREE.Group();grp.add(hammer);
  const headM=new THREE.Mesh(new THREE.DodecahedronGeometry(1.55),
   new THREE.MeshLambertMaterial({color:0x9a7a58}));
- headM.position.y=0;headM.scale.set(1.25,1,1.25);grp.add(headM);
+ headM.scale.set(1.25,1,1.25);hammer.add(headM);
  const band=new THREE.Mesh(new THREE.TorusGeometry(1.62,.13,8,26),
   new THREE.MeshLambertMaterial({color:0xd8a84e}));
- band.rotation.x=Math.PI/2;grp.add(band);
- const pt=point||target.mesh.position;
- grp.position.set(pt.x,10,pt.z);
- addEffect('hammer',grp,1.9,{target,owner:caster});
- groundRing(pt,0xffcf3f,3.2,.95);
+ band.rotation.x=Math.PI/2;hammer.add(band);
+ // Cabo longo apontando de volta para ela, como puxado pelo gesto do cajado
+ // (o martelo não está na mão dela; ela só faz a movimentação).
+ const handle=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1,9),
+  new THREE.MeshLambertMaterial({color:0x6b4423}));
+ grp.add(handle);
+ hammer.position.set(0,.8,-2.4);hammer.scale.setScalar(.55);
+ addEffect('hammer',grp,1.9,{target,owner:caster,hammer,handle,dir:d,origin,impact});
+ groundRing(impact,0xffcf3f,HAMMER_RADIUS,HAMMER_IMPACT_T+.1);
+ spawnParticles(origin.clone().addScaledVector(d,-2.2).setY(.3),0xb9823e,26,3,.8,.17,4);
+}
+function spawnCracks(pos){
+ const grp=new THREE.Group();
+ for(let i=0;i<9;i++){const a=i/9*Math.PI*2;
+  const crack=new THREE.Mesh(new THREE.BoxGeometry(3.6,.05,.34),
+   new THREE.MeshBasicMaterial({color:0x2a1a0c,transparent:true,opacity:.95}));
+  crack.position.set(Math.cos(a)*2.2,.04,Math.sin(a)*2.2);crack.rotation.y=-a;grp.add(crack)}
+ for(let i=0;i<8;i++){const a=i/8*Math.PI*2+.4;
+  const shard=new THREE.Mesh(new THREE.ConeGeometry(.3,1.2,6),
+   new THREE.MeshLambertMaterial({color:0x8a6a48}));
+  shard.position.set(Math.cos(a)*2.5,.45,Math.sin(a)*2.5);
+  shard.rotation.z=Math.cos(a)*.5;shard.rotation.x=-Math.sin(a)*.5;grp.add(shard)}
+ grp.position.set(pos.x,0,pos.z);addEffect('cracks',grp,1.1,{});
 }
 function spawnQuake(caster){
  const grp=new THREE.Group();const rock=new THREE.MeshLambertMaterial({color:0x8a6a48});
@@ -426,18 +452,35 @@ function updateEffects(dt){
      if(!blocked){t.vy=15;spawnParticles(t.mesh.position.clone().setY(.4),0xd8b36a,30,4,.9,.17,7);shake=Math.max(shake,.3)}}}}
   if(fx.kind==='quake'){fx.grp.scale.y=fx.t<.3?Math.sin(fx.t/.3*Math.PI/2):Math.max(.05,1-(fx.t-.3)/.65);
    if(fx.t>.55)fadeGroup(fx.grp,1-(fx.t-.55)/.4)}
+  if(fx.kind==='cracks'){fadeGroup(fx.grp,Math.max(0,1-k))}
   if(fx.kind==='hammer'){
-   // ~0,9s de aviso (anel no chão) p/ dar tempo de rolar para fora
-   if(fx.t<.9){fx.grp.position.y=fx.t<.45?10:10-(10-1.7)*Math.pow((fx.t-.45)/.45,2.2);fx.grp.rotation.y+=dt*3}
-   else if(!fx.done){fx.done=true;fx.grp.position.y=1.7;shake=Math.max(shake,.55);
-    spawnParticles(fx.grp.position.clone().setY(.4),0xb9823e,60,8,1.2,.2,8);
-    groundRing(fx.grp.position,0xd8a84e,3.6);
-    const t=fx.target,d=Math.hypot(t.mesh.position.x-fx.grp.position.x,t.mesh.position.z-fx.grp.position.z);
-    if(d<3.2&&!t.dead){const blocked=damage(t,34,fx.owner);
+   const h=fx.hammer,lerp=(a,b,u)=>a+(b-a)*u,ease=u=>u*u*(3-2*u);
+   let z,y,sc=1;
+   if(fx.t<.35){const u=ease(fx.t/.35);           // surge da terra atrás dela
+    z=lerp(-2.4,-2.0,u);y=lerp(.8,2.6,u);sc=lerp(.55,1,u)}
+   else if(fx.t<.75){const u=ease((fx.t-.35)/.4); // puxado por cima da cabeça
+    z=lerp(-2.0,.6,u);y=lerp(2.6,6.4,u)}
+   else if(fx.t<HAMMER_IMPACT_T){const u=(fx.t-.75)/(HAMMER_IMPACT_T-.75);
+    z=lerp(.6,HAMMER_DIST,u*u);y=lerp(6.4,1.55,u*u)} // balanço esmagando à frente
+   else{z=HAMMER_DIST;y=1.55-Math.max(0,fx.t-HAMMER_IMPACT_T)*1.1}
+   h.position.set(0,y,z);h.scale.setScalar(sc);
+   h.rotation.x=fx.t<HAMMER_IMPACT_T?-fx.t*2.4:-HAMMER_IMPACT_T*2.4;
+   // Cabo ligando a cabeça do martelo de volta às mãos dela.
+   const hand=new THREE.Vector3(0,2.1,.2),head=new THREE.Vector3(0,y,z);
+   const mid=hand.clone().add(head).multiplyScalar(.5),seg=head.clone().sub(hand);
+   fx.handle.position.copy(mid);fx.handle.scale.y=Math.max(.1,seg.length());
+   fx.handle.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),seg.normalize());
+   if(fx.t>.35&&fx.t<HAMMER_IMPACT_T&&Math.random()<dt*30) // poeira no arco
+    spawnParticles(fx.origin.clone().addScaledVector(fx.dir,z).setY(y),0xc9a15e,2,1,.5,.14,1);
+   if(!fx.done&&fx.t>=HAMMER_IMPACT_T){fx.done=true;shake=Math.max(shake,.65);
+    spawnParticles(fx.impact.clone().setY(.4),0xb9823e,64,8.5,1.2,.21,8);
+    spawnCracks(fx.impact);groundRing(fx.impact,0xd8a84e,HAMMER_RADIUS+.7,.8);
+    const t=fx.target,dd=Math.hypot(t.mesh.position.x-fx.impact.x,t.mesh.position.z-fx.impact.z);
+    if(dd<HAMMER_RADIUS&&!t.dead){const blocked=damage(t,34,fx.owner);
      if(!blocked){t.vy=Math.max(t.vy,8);
-      const dx=t.mesh.position.x-fx.grp.position.x,dz=t.mesh.position.z-fx.grp.position.z,m=Math.hypot(dx,dz)||1;
+      const dx=t.mesh.position.x-fx.impact.x,dz=t.mesh.position.z-fx.impact.z,m=Math.hypot(dx,dz)||1;
       t.push.x+=dx/m*11;t.push.z+=dz/m*11}}}
-   else{fx.grp.position.y=1.7-(fx.t-.9)*1.4;fadeGroup(fx.grp,Math.max(0,1-(fx.t-1.2)/.7))}}
+   if(fx.t>1.35)fadeGroup(fx.grp,Math.max(0,1-(fx.t-1.35)/.55))}
   if(k>=1){scene.remove(fx.grp);effects.splice(i,1)}}
 }
 // Defesa: casulo de areia dela aguenta 5 danos e quebra; outros, escudo curto.
@@ -487,7 +530,7 @@ function cast(caster,target,idx,dir,aimPoint){
  if(name0(caster,idx)==='Cura da Terra'&&((caster===player&&playerTryingMove())||caster.rollT>0||caster.mesh.position.y>0.05)){
   if(caster===player)showMsg('Pare para curar!');return false}
  if(caster.healT>0&&name0(caster,idx)!=='Cura da Terra')cancelHeal(caster,'conjurou outra magia');
- caster.mana-=cost;caster.cds[idx]=cd;caster.castIdx=idx;caster.castDur=name0(caster,idx)==='Cura da Terra'?1.6:idx===4?.85:.6;caster.castT=caster.castDur;
+ caster.mana-=cost;caster.cds[idx]=cd;caster.castIdx=idx;caster.castDur=name0(caster,idx)==='Cura da Terra'?1.6:name0(caster,idx)==='Martelo de Pedra'?1.15:idx===4?.85:.6;caster.castT=caster.castDur;
  caster.mesh.userData.orb.material.color.setHex(a[2]);
  let name=a[1];
  if(caster===player&&training)showFx(a[0]+' '+name+': '+(FX_TEXT[name]||'magia lançada'));
@@ -502,7 +545,7 @@ function cast(caster,target,idx,dir,aimPoint){
  if(name==='Cura da Terra'){caster.healT=1.6;caster.healFxT=0; // canalizada: 24 de vida em 1,6s, parada
   groundRing(caster.mesh.position,0x7fae4c,1.5,1.6);
   spawnParticles(caster.mesh.position.clone().setY(.3),0x9acd5a,18,1.4,.9,.14,4);return true}
- if(name==='Martelo de Pedra'){spawnRune(caster,a[2]);spawnHammer(caster,target,aimPoint);shake=Math.max(shake,.25);return true}
+ if(name==='Martelo de Pedra'){spawnRune(caster,a[2]);spawnHammer(caster,target,dir);shake=Math.max(shake,.12);return true}
  // Habilidades próprias (sem projétil)
  if(name==='Círculo'){caster.shield=4;spawnParticles(caster.mesh.position.clone().setY(1.4),a[2],20,2.5,.7,.13,3);return true}
  if(name==='Névoa'){caster.invisT=3.5;spawnParticles(caster.mesh.position.clone().setY(1.2),a[2],24,2,1,.18,2);return true}
@@ -720,11 +763,15 @@ function animateObaluaiye(e,R,now,dt,castP,castK,air){
   else if(e.castIdx===1){lx=rx=.75*env;lz=1.15*env;rz=-1.15*env;le=re=-.15}                  // Terremoto: braços pra baixo
   else if(e.castIdx===2){rx=-.95*env;re=-.12;lx=-1.15*env;le=-1.9*env;R.head.rotation.x+=.4*env} // Cura: cajado fincado, cabeça baixa
   else if(e.castIdx===3){rx=(p<.4?1.15*env:-2.15*env);rz=-.35;lx=-1.2*env;lz=.7*env;re=-.3}   // Lança: arma e arremessa
-  else if(e.castIdx===4){rx=lx=-2.95*env+(p>.68?(p-.68)*7*env:0);rz=-.28;lz=.28;le=re=-.2}    // Martelo: os dois braços esmagam
+  else if(e.castIdx===4){ // Martelo: puxa de trás, por cima da cabeça, esmaga à frente
+   const seg=(a,b,u)=>a+(b-a)*Math.min(1,Math.max(0,u));
+   rx=lx=p<.3?seg(.9,1.5,p/.3):p<.65?seg(1.5,-2.95,(p-.3)/.35):seg(-2.95,-.55,(p-.65)/.35);
+   rz=-.28;lz=.28;le=re=p<.65?-.55:-.15;
+   R.torso.rotation.x+=p<.3?-.22:p<.65?-.12:.42;R.head.rotation.x+=p<.65?-.25:.3}
  }
  R.armL.sh.rotation.set(lx,0,lz);R.armL.el.rotation.x=le;
  R.armR.sh.rotation.set(rx,0,rz);R.armR.el.rotation.x=re;
- R.staff.rotation.z=.18-castK*.3;
+ R.staff.rotation.z=.18-castK*.3;R.staff.rotation.x=e.castIdx===4&&e.castT>0?(castP<.65?-1.1:1.2):0;
 }
 
 function loop(now){
@@ -748,7 +795,8 @@ function loop(now){
   if(playing&&!training){
    npc.aiT-=dt;let toP=player.mesh.position.clone().sub(npc.mesh.position);let dist=Math.hypot(toP.x,toP.z);toP.normalize();
    if(npc.aiT<=0){npc.aiT=.7+Math.random();npc.strafe=Math.random()<.5?-1:1;
-     if(Math.random()<.75&&npc.bindT<=0&&player.invisT<=0){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);cast(npc,player,idx,toP.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?.9:.12),0,(Math.random()-.5)*(npc.blindT>0?.9:.12))).normalize(),player.mesh.position.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?6:1.6),0,(Math.random()-.5)*(npc.blindT>0?6:1.6))))}
+     if(Math.random()<.75&&npc.bindT<=0&&player.invisT<=0){let idx=npc.mana>=55&&Math.random()<.25?4:Math.floor(Math.random()*4);if(idx===4&&npc.mage.name==='Filha de Obaluaiê'&&(dist<HAMMER_DIST-HAMMER_RADIUS||dist>HAMMER_DIST+HAMMER_RADIUS))idx=Math.floor(Math.random()*4); // martelo é corpo a corpo: fora da distância, não desperdiça
+     cast(npc,player,idx,toP.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?.9:.12),0,(Math.random()-.5)*(npc.blindT>0?.9:.12))).normalize(),player.mesh.position.clone().add(new THREE.Vector3((Math.random()-.5)*(npc.blindT>0?6:1.6),0,(Math.random()-.5)*(npc.blindT>0?6:1.6))))}
      if(Math.random()<.18)jump(npc);
      if(npc.cocoon>0&&Math.random()<.5)doDefend(npc);else if(Math.random()<.14)doDefend(npc);
    }
